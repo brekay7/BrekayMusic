@@ -1,0 +1,39 @@
+{
+  "onResponseReceivedActions": [
+    {
+      "reloadContinuationItemsCommand": {
+        "continuationItems": [
+          {
+            "playlistVideoRenderer": {
+              "videoId": "VWySSadZhXs",
+              "title": {
+                "runs": [
+                  {
+                    "text": "Tijd Loopt"
+                  }
+                ]
+              },
+              "shortBylineText": {
+                "runs": [
+                  {
+                    "text": "Fresku"
+                  }
+                ]
+              },
+              "lengthSeconds": "242",
+              "thumbnail": {
+                "thumbnails": [
+                  {
+                    "url": "https://example.org/thumb",
+                    "height": 144,
+                    "width": 144
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

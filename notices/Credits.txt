@@ -1,0 +1,28 @@
+Brekay Music
+
+NewPipe Extractor v0.27.1. Copyright Team NewPipe and contributors.
+https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1
+GNU General Public License v3.0 or later (GPL-3.0.txt).
+The test fixtures are edited, reduced examples derived from the project's YouTube
+Music song and playlist search and CC-licensed stream tests. Network addresses are placeholders.
+
+AndroidX, Material Icons. Copyright The Android Open Source Project and Google.
+https://github.com/google/material-design-icons
+Material Icons were converted to Android vector drawables.
+Coil, copyright Coil Contributors. https://github.com/coil-kt/coil
+OkHttp, copyright Square, Inc. https://github.com/square/okhttp
+Apache License, Version 2.0 (Apache-2.0.txt).
+
+Plus Jakarta Sans by Tokotype. See PlusJakartaSans-OFL.txt.
+Unsplash photography. See Photos.md.
+
+
+WhatsApp icon path from Simple Icons v13 (CC0-1.0), converted to an Android vector.
+https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/whatsapp.svg
+WhatsApp is a trademark of WhatsApp LLC.
+
+Song facts use release metadata from Apple Music (iTunes Search, Indonesian
+storefront) and track metadata from LRCLIB. The text is original to Brekay.
+Track and source IDs are documented in res/raw/song_facts.json and README.md.
+https://music.apple.com/id/
+https://lrclib.net/

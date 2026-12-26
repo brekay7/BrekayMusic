@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Brekay" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#09080E</item>
+        <item name="android:colorAccent">#FF8FCE</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#09080E</item>
+    </style>
+</resources>

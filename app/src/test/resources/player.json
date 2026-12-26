@@ -1,0 +1,73 @@
+{
+  "playabilityStatus": {
+    "status": "OK"
+  },
+  "videoDetails": {
+    "videoId": "VWySSadZhXs",
+    "title": "Tijd Loopt"
+  },
+  "streamingData": {
+    "adaptiveFormats": [
+      {
+        "itag": 139,
+        "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+        "bitrate": 50083,
+        "audioSampleRate": "22050",
+        "averageBitrate": 48791,
+        "audioChannels": 2,
+        "approxDurationMs": "720793",
+        "contentLength": "4396078",
+        "quality": "tiny",
+        "initRange": {
+          "start": "0",
+          "end": "731"
+        },
+        "indexRange": {
+          "start": "732",
+          "end": "1639"
+        },
+        "url": "https://mock.googlevideo.com/videoplayback?itag=139&c=VISIONOS"
+      },
+      {
+        "itag": 140,
+        "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+        "bitrate": 130762,
+        "audioSampleRate": "44100",
+        "averageBitrate": 129480,
+        "audioChannels": 2,
+        "approxDurationMs": "720724",
+        "contentLength": "11664965",
+        "quality": "tiny",
+        "initRange": {
+          "start": "0",
+          "end": "722"
+        },
+        "indexRange": {
+          "start": "723",
+          "end": "1630"
+        },
+        "url": "https://mock.googlevideo.com/videoplayback?itag=140&c=VISIONOS"
+      },
+      {
+        "itag": 251,
+        "mimeType": "audio/webm; codecs=\"opus\"",
+        "bitrate": 120805,
+        "audioSampleRate": "48000",
+        "averageBitrate": 105417,
+        "audioChannels": 2,
+        "approxDurationMs": "720701",
+        "contentLength": "9496783",
+        "quality": "tiny",
+        "initRange": {
+          "start": "0",
+          "end": "265"
+        },
+        "indexRange": {
+          "start": "266",
+          "end": "1502"
+        },
+        "url": "https://mock.googlevideo.com/videoplayback?itag=251&c=VISIONOS"
+      }
+    ]
+  }
+}
