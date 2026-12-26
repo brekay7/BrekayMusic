@@ -49,6 +49,8 @@ internal fun PlaybackClock(playback: Playback, showPlayer: Boolean) {
 @Composable
 fun BrekayScreen(library: Library, playback: Playback, search: SongSearch, television: Boolean = false) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    ActivityStats(library.statistics)
+    val blocked = library.available.until
     val day by produceState(java.time.LocalDate.now().toEpochDay(), lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
@@ -61,12 +63,14 @@ fun BrekayScreen(library: Library, playback: Playback, search: SongSearch, telev
         val savedTracks = library.shelf.lists.asSequence().filter { it.editable }.flatMap { it.songs }.take(40).toList()
         (rankSongs(library) + savedTracks).distinctBy { it.identity() }
     }
-    val ranking = rememberIndonesiaChart(search, library.dataSaver)
+    val chart = rememberIndonesiaChart(search, library.dataSaver)
+    val ranking = remember(chart, blocked, day) { chart?.copy(tracks = chart.tracks.filter(library.available::allowed)) }
     // Keep the order stable during the day, even when favorites or history change.
-    val daily = remember(library, day) { dailyForDate(day, ranked, library.shelf.lists) }
+    val daily = remember(library, day, blocked) { dailyForDate(day, ranked, library.shelf.lists).map(library::filtered) }
     LaunchedEffect(library, day) { library.shelf.refreshDaily(day, daily) }
-    val hits = remember(day, ranking) { hitMixes(ranking?.tracks.orEmpty(), day) }
-    val catalog = remember(daily, hits) { daily + hits + mixes }
+    val jawa = rememberJawa(search.source, library.dataSaver, day)
+    val hits = remember(day, ranking, jawa, blocked) { (hitMixes(ranking?.tracks.orEmpty(), day) + jawa).map(library::filtered) }
+    val catalog = remember(daily, hits, blocked) { daily + hits + mixes.map(library::filtered) }
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Black, surface = Surface,
         onPrimary = Black, onSurface = White, onSurfaceVariant = Grey, surfaceVariant = Surface,
         surfaceContainer = Surface, surfaceContainerHigh = Color(0xFF2B1C39),
@@ -99,7 +103,7 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
     // Snapshot the mix when opened so playback never reorders the visible list.
     var personal by remember { mutableStateOf<Mix?>(null) }
     val mix = personal?.let { opened -> daily.find { it.art == opened.art } ?: opened }
-        ?: mixes.find { it.art == detail }
+        ?: catalog.find { it.art == detail }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var options by remember { mutableStateOf<Song?>(null) }
@@ -156,13 +160,13 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
                 when {
                     saved != null -> {
                         val entry = library.shelf.lists.firstOrNull { it.id == saved?.id } ?: requireNotNull(saved)
-                        LocalPlaylist(entry, songActions, back, true) { navigate(Page.SEARCH) }
+                        LocalPlaylist(library.visibleEntry(entry), songActions, back, true) { navigate(Page.SEARCH) }
                     }
                     playlist != null -> PlaylistDetail(requireNotNull(playlist), search.source, songActions, back)
-                    mix != null -> LocalPlaylist(remember(mix, day) { mix.playlist(day) }, songActions, back, false)
+                    mix != null -> LocalPlaylist(library.visibleEntry(remember(mix, day) { mix.playlist(day) }), songActions, back, false)
                     page == Page.HOME -> {
                         val feed = search.feed
-                        val selected = remember(mood, feed.round, ranked) { feed.order(mood, ranked) }
+                        val selected = remember(mood, feed.round, ranked, library.available.until) { feed.order(mood, ranked).map(library::filtered).filter { it.songs.isNotEmpty() }.ifEmpty { mixes } }
                         val picks = rememberPicks(search, library, mood, selected, ranked, ranking?.tracks.orEmpty())
                         LazyColumn(state = homeScroll, contentPadding = PaddingValues(bottom = 16.dp)) {
                             item {

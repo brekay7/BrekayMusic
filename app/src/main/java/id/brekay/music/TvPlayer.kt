@@ -31,8 +31,13 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
     val palette = animatedCoverColors(art.colors)
     var panel by rememberSaveable { mutableStateOf(Panel.PLAY) }
     var adding by remember(song.key) { mutableStateOf(false) }
-    var video by rememberSaveable(song.key) { mutableStateOf(false) }
-    if (video) VideoDialog(song, playback) { video = false }
+    var video by rememberSaveable { mutableStateOf(false) }
+    if (video && !song.isLocal) {
+        CompositionLocalProvider(LocalPlayerColors provides palette) {
+            VideoStage(song, playback, music = true) { video = false }
+        }
+        return
+    }
     if (adding) PlaylistPicker(song, library.shelf) { adding = false }
     val close = { panel = Panel.PLAY }
     BackHandler(panel != Panel.PLAY, onBack = close)

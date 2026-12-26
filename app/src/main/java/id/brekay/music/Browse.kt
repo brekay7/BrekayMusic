@@ -152,6 +152,11 @@ fun Settings(library: Library, back: () -> Unit, equalizer: () -> Unit) {
                 library.dataSaver, library::saveData)
         }
         item {
+            Setting("Bagikan statistik aktivitas",
+                "Kirim ID acak, jenis perangkat dan versi saat aplikasi aktif. Tanpa nama atau lagu. Data dihapus setelah 30 hari tanpa aktivitas.",
+                library.statistics.key != null, library.statistics::consent)
+        }
+        item {
             Setting("Simpan riwayat", "Gunakan 60 lagu terakhir dan jumlah pemutarannya untuk menyusun mix di perangkat ini.",
                 library.keepHistory, library::enableHistory)
         }

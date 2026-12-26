@@ -36,14 +36,17 @@ interface PodcastSource {
     }
 }
 
-internal fun StreamInfoItem.toEpisode(): PodcastEpisode? {
-    if (isShortFormContent || duration < 480 || streamType != StreamType.VIDEO_STREAM ||
+internal fun StreamInfoItem.toEpisode(minDuration: Long = 480, fromChannel: String = "", channelName: String = ""): PodcastEpisode? {
+    val channel = channelFrom(uploaderUrl)
+    if (fromChannel.isNotBlank() && channel.isNotBlank() && fromChannel != channel) return null
+    val owner = uploaderName.orEmpty().ifBlank { channelName }
+    if (isShortFormContent || duration < minDuration || streamType != StreamType.VIDEO_STREAM ||
         contentAvailability !in listOf(ContentAvailability.AVAILABLE, ContentAvailability.UNKNOWN)) return null
     val id = url.substringAfter("watch?v=", "").substringBefore('&').takeIf(episodeID::matches) ?: return null
-    if (name.isBlank() || uploaderName.isNullOrBlank()) return null
+    if (name.isBlank() || owner.isBlank()) return null
     val cover = thumbnails.filter { it.url.startsWith("https://") }.maxByOrNull { it.width }?.url
         ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg"
-    return PodcastEpisode(Song(name.trim(), uploaderName.trim(), cover, id, duration),
+    return PodcastEpisode(Song(name.trim(), owner.trim(), cover, id, duration, podcast = true, channelId = channel.ifBlank { fromChannel }),
         viewCount, uploadDate?.instant?.toEpochMilli() ?: 0L)
 }
 
@@ -68,7 +71,7 @@ internal class PodcastStore(private val prefs: SharedPreferences, private val so
             val rows = JSONArray(prefs.getString(genre.name, "[]"))
             List(rows.length()) { index ->
                 val row = rows.getJSONArray(index)
-                PodcastEpisode(Song.decode(row.getString(0)), row.getLong(1), row.getLong(2))
+                PodcastEpisode(Song.decode(row.getString(0)).copy(podcast = true), row.getLong(1), row.getLong(2))
             }
         }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
         return PodcastFeed(list, stale = age >= 3 * 3_600_000L)
@@ -77,7 +80,9 @@ internal class PodcastStore(private val prefs: SharedPreferences, private val so
     fun refresh(genre: PodcastGenre, now: Long): PodcastFeed? {
         val since = java.time.Instant.ofEpochMilli(now).atZone(ZoneId.of("Asia/Jakarta")).toLocalDate().minusDays(30)
         val found = source.episodes("podcast Indonesia ${genre.keywords} after:$since")
-        val episodes = rankEpisodes(found, now)
+        val episodes = rankEpisodes(found, now).ifEmpty {
+            rankEpisodes(source.episodes("podcast Indonesia ${genre.keywords}"), now)
+        }
         if (episodes.isEmpty()) return null
         val data = JSONArray()
         episodes.forEach { data.put(JSONArray().put(it.song.encode()).put(it.views).put(it.published)) }

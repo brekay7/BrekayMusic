@@ -54,7 +54,7 @@ fun resolve(song: Song, source: MusicSource): Song {
             rememberMatch(song, found)
             return found
         }
-        throw java.io.IOException("No matching title and artist")
+        throw NoRecording()
     }
 }
 

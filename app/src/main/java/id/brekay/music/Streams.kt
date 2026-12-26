@@ -47,7 +47,7 @@ internal class StreamResolver(private val source: MusicSource, val library: Libr
 
     private fun load(track: Song, quality: AudioQuality): AudioChoices {
         val variants = orderedAudio(source.audioStreams(track), quality)
-        if (variants.isEmpty()) throw IOException("No supported audio")
+        if (variants.isEmpty()) throw NoRecording()
         return AudioChoices(track.videoId, variants, SystemClock.elapsedRealtime())
     }
 
@@ -62,7 +62,10 @@ internal class StreamResolver(private val source: MusicSource, val library: Libr
             load(resolved, quality)
         } catch (e: Exception) {
             if (e is InterruptedIOException || Thread.currentThread().isInterrupted) throw IOException(e)
-            alternate(song, quality, id) ?: throw IOException("No matching playable recording", e)
+            alternate(song, quality, id) ?: run {
+                if (e is NoRecording) library.available.missing(song)
+                throw IOException("No matching playable recording", e)
+            }
         }
         cache.put(key, choices)
         return choices

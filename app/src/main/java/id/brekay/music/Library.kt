@@ -17,17 +17,19 @@ data class Song(
     val seconds: Long = 0,
     val localUri: String = "",
     val localFormat: String = "",
-    val sampleRate: Int = 0
+    val sampleRate: Int = 0,
+    val podcast: Boolean = false,
+    val channelId: String = ""
 ) {
     val isLocal get() = localUri.isNotEmpty()
     val key = localUri.ifBlank { videoId.ifBlank { "$title · $artist" } }
     internal val normalizedCredit = title.trim().lowercase() to artist.trim().lowercase()
-    fun encode(): String = JSONArray(listOf(title, artist, artwork, videoId, seconds, localUri, localFormat, sampleRate)).toString()
+    fun encode(): String = JSONArray(listOf(title, artist, artwork, videoId, seconds, localUri, localFormat, sampleRate, podcast, channelId)).toString()
 
     companion object {
         fun decode(value: String): Song = JSONArray(value).run {
             Song(getString(0), getString(1), getString(2), getString(3), getLong(4),
-                optString(5), optString(6), optInt(7))
+                optString(5), optString(6), optInt(7), optBoolean(8), optString(9))
         }
     }
 }
@@ -35,6 +37,8 @@ data class Song(
 class Library(context: Context) {
     private val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
     val shelf = PlaylistShelf(prefs)
+    internal val available = Availability(prefs)
+    internal val statistics = Statistics(prefs)
     private fun read(field: String) = runCatching {
         val values = JSONArray(prefs.getString(field, "[]"))
         List(values.length()) { Song.decode(values.getString(it)) }

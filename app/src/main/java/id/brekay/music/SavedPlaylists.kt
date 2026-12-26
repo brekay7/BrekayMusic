@@ -55,7 +55,7 @@ class PlaylistShelf(private val prefs: SharedPreferences) {
     }
 
     internal suspend fun refreshDaily(day: Long, daily: List<Mix>) {
-        val stale = lists.filter { it.isDaily && it.mixDay != day }.map { it.id }.toSet()
+        val stale = lists.filter { it.isDaily && (it.mixDay != day || it.songs.any(Song::retired)) }.map { it.id }.toSet()
         if (stale.isEmpty()) return
         val replacements = withContext(Dispatchers.Default) {
             daily.filter { "mix:${it.art}" in stale }.map { it.playlist(day) }
@@ -65,7 +65,7 @@ class PlaylistShelf(private val prefs: SharedPreferences) {
         val editor = prefs.edit()
         lists = lists.map { old ->
             val replacement = replacements[old.id]
-            if (replacement == null || old.mixDay == day) old else {
+            if (replacement == null || (old.mixDay == day && old.songs.none(Song::retired))) old else {
                 editor.putString("saved:${old.id}", replacement.second)
                 replacement.first
             }

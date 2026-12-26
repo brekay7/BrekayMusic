@@ -142,6 +142,13 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
 
     fun play(songs: List<Song>, start: Int = 0) {
         if (start !in songs.indices) return
+        if (library != null && songs.any { !library.available.allowed(it) && it.key !in library.downloadsByKey }) {
+            val filtered = songs.filter { library.available.allowed(it) || it.key in library.downloadsByKey }
+            if (filtered.isEmpty()) return
+            val next = songs.take(start).count { library.available.allowed(it) || it.key in library.downloadsByKey }
+            play(filtered, next % filtered.size)
+            return
+        }
         radio?.cancel()
         pendingRadio = null
         radioTitle = null

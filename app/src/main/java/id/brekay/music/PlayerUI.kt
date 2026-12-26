@@ -100,8 +100,11 @@ private fun PlayerControls(song: Song, playback: Playback, library: Library, art
     collapse: () -> Unit, queue: () -> Unit, onArtist: (Song) -> Unit, showLyrics: () -> Unit) {
     val palette = LocalPlayerColors.current
     var adding by remember(song.key) { mutableStateOf(false) }
-    var video by rememberSaveable(song.key) { mutableStateOf(false) }
-    if (video) VideoDialog(song, playback) { video = false }
+    var video by rememberSaveable { mutableStateOf(false) }
+    if (video && !song.isLocal) {
+        VideoStage(song, playback, music = true) { video = false }
+        return
+    }
     if (adding) PlaylistPicker(song, library.shelf) { adding = false }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val compact = maxHeight < 720.dp

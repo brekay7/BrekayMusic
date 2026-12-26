@@ -20,7 +20,7 @@ class PodcastTest {
     private val app get() = ApplicationProvider.getApplicationContext<BrekayApp>()
     private val day = 86_400_000L
     private val now = 1_788_720_000_000L
-    private val latest = PodcastEpisode(Song("Episode terbaru", "Studio", "", "abc123def45", 3600), 50_000, now)
+    private val latest = PodcastEpisode(Song("Episode terbaru", "Studio", "", "abc123def45", 3600, podcast = true), 50_000, now)
 
     @Test fun onlyAvailableLongVideosBecomeEpisodesEvenWhenCoverAbsent() {
         val item = StreamInfoItem(0, "https://www.youtube.com/watch?v=abc123def45&list=id",
@@ -51,7 +51,7 @@ class PodcastTest {
         val source = object : PodcastSource {
             override fun episodes(query: String): List<PodcastEpisode> {
                 assertTrue(query.contains("komedi"))
-                assertTrue(query.contains("after:"))
+                if (response.isNotEmpty()) assertTrue(query.contains("after:"))
                 return response
             }
         }

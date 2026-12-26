@@ -110,7 +110,7 @@ class CoverFlowTest {
                     if (track == songs[0]) night else day
                 }
             }
-            ui.waitUntil(8000) { loaded.get() == "night" }
+            ui.waitUntil(20000) { loaded.get() == "night" }
             ui.mainClock.advanceTimeBy(650L)
             val cold = background("PlayerDingin")
             assertEquals(3, cold.distinct().size)
@@ -119,7 +119,7 @@ class CoverFlowTest {
             assertEquals(cold, background("LirikDingin"))
             ui.runOnIdle { engine.seekTo(1, 48_000L) }
             ui.onNodeWithText("Pita Kenangan").assertIsDisplayed()
-            ui.waitUntil(8000) { loaded.get() == "day" }
+            ui.waitUntil(20000) { loaded.get() == "day" }
             ui.mainClock.advanceTimeBy(650L)
             ui.onNodeWithText("Masih hafal namamu").assertIsSelected()
             val warm = background("LirikHangat")

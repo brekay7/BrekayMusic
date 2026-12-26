@@ -7,6 +7,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
 import org.json.JSONArray
 
 internal val youtubeId = Regex("[A-Za-z0-9_-]{11}")
@@ -27,11 +28,11 @@ internal fun embedPage(packageName: String, videoId: String, offsetMs: Long): St
         var player, ready=false, errorCode=0, started=false, quality='';
         function onYouTubeIframeAPIReady() {
           player=new YT.Player('video',{
-            host:'https://www.youtube-nocookie.com',
+            host:'https://www.youtube.com',
             videoId:'$videoId',
-            playerVars:{controls:1,playsinline:1,fs:0,start:$start,hl:'id',origin:'https://$packageName'},
+            playerVars:{controls:1,autoplay:1,playsinline:1,fs:0,start:$start,hl:'id',origin:'https://$packageName'},
             events:{
-              onReady:function(){ready=true;},
+              onReady:function(e){ready=true;e.target.playVideo();},
               onStateChange:function(e){if(e.data===1)started=true;},
               onPlaybackQualityChange:function(e){quality=e.data;},
               onError:function(e){errorCode=e.data||1;}
@@ -113,8 +114,10 @@ internal fun youtubeView(context: Context, id: String, startMs: Long, failed: ()
             // The video screen is only opened by an explicit user action.
             mediaPlaybackRequiresUserGesture = false
         }
+        webChromeClient = WebChromeClient()
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.toString() == "about:blank") return false
                 if (request.url.scheme != "https") return true
                 if (!request.isForMainFrame) return false
                 val domain = request.url.host.orEmpty()

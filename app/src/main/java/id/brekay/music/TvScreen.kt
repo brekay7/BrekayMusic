@@ -119,7 +119,7 @@ internal fun TvScreen(library: Library, playback: Playback, search: SongSearch, 
                                     initial.isDaily -> daily.firstOrNull { "mix:${it.art}" == initial.id }?.playlist(day)
                                     else -> null
                                 } ?: initial
-                                TvPlaylist(entry, actions, back, inLibrary) { navigate(TvTab.SEARCH) }
+                                TvPlaylist(library.visibleEntry(entry), actions, back, inLibrary) { navigate(TvTab.SEARCH) }
                             }
                             eq -> Box(Modifier.widthIn(max = 790.dp)) { EqualizerSettings(library, back) }
                             tab == TvTab.HOME -> TvHome(search, actions, ranked, ranking, daily, hits, navFocus, openMix)
@@ -200,7 +200,7 @@ private fun TvHome(search: SongSearch, actions: SongActions, ranked: List<Song>,
     daily: List<Mix>, hits: List<Mix>, navFocus: FocusRequester, open: (Mix) -> Unit) {
     var mood by rememberSaveable { mutableStateOf("Semua") }
     val feed = search.feed
-    val selected = remember(mood, feed.round, ranked) { feed.order(mood, ranked) }
+    val selected = remember(mood, feed.round, ranked, actions.library.available.until) { feed.order(mood, ranked).map(actions.library::filtered).filter { it.songs.isNotEmpty() }.ifEmpty { mixes } }
     val picks = rememberPicks(search, actions.library, mood, selected, ranked, ranking?.tracks.orEmpty())
     val playback = actions.playback
     val recent = actions.library.recent

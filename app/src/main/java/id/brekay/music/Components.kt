@@ -133,6 +133,7 @@ private val seriesCovers = mapOf(
     "daily4" to ("riuh" to Color(0xFFFF654C)),
     "daily5" to ("dance" to Color(0xFF6FE3FF)),
     "daily6" to ("fokus" to Color(0xFF72EBC8)),
+    "jawa" to ("pop" to Color(0xFFFF993D)),
     "viral" to ("sunyi" to Color(0xFFFF369A)),
     "mega" to ("jazz" to Color(0xFFAC47FF)),
     "hotID" to ("pulang" to Color(0xFFFF493D))

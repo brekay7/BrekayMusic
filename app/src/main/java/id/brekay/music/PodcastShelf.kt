@@ -137,7 +137,7 @@ private fun PodcastEpisode.stats(): String {
 }
 
 @Composable
-private fun EpisodeCard(entry: PodcastEpisode, index: Int, video: () -> Unit, audio: () -> Unit, options: () -> Unit) {
+internal fun EpisodeCard(entry: PodcastEpisode, index: Int, video: () -> Unit, audio: () -> Unit, options: (() -> Unit)?) {
     val song = entry.song
     val length = remember(song.seconds) {
         val seconds = song.seconds
@@ -180,7 +180,7 @@ private fun EpisodeCard(entry: PodcastEpisode, index: Int, video: () -> Unit, au
                 Label("Dengarkan", 14, Bold)
             }
             Spacer(Modifier.weight(1f))
-            Action(R.drawable.ic_more_horiz, "Opsi ${song.title}", 23, Grey, options)
+            if (options != null) Action(R.drawable.ic_more_horiz, "Opsi ${song.title}", 23, Grey, options)
         }
     }
 }

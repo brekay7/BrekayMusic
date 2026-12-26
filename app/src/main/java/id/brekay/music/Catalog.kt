@@ -25,7 +25,7 @@ internal fun additionalTracks(art: String): List<Song> {
             Raisa|Could It Be|Serba Salah|Jatuh Hati
             Rizky Febian|Kesempurnaan Cinta|Cuek|Makna Cinta
             Ardhito Pramono|Fine Today|Bitterlove|Sudah
-            Vidi Aldiano|Nuansa Bening|Status Palsu|Gadis Genit
+            Vidi Aldiano|Nuansa Bening|Bila Ku Jatuh Cinta|Gadis Genit
         """
         "larut" -> """
             NIKI|Oceans & Engines|La La Lost You|High School in Jakarta|Take A Chance With Me

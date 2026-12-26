@@ -1,6 +1,13 @@
 package id.brekay.music
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.net.Uri
 import android.view.KeyEvent
 import android.webkit.WebView
@@ -53,6 +60,53 @@ internal fun videoCommand(code: Int, playing: Boolean, full: Boolean): String? =
 
 @Composable
 internal fun VideoDialog(song: Song, playback: Playback, close: () -> Unit) {
+    Dialog(onDismissRequest = close,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        VideoStage(song, playback, music = false, close = close)
+    }
+}
+
+@Composable
+private fun ImmersiveVideo(enabled: Boolean, tv: Boolean) {
+    val view = LocalView.current
+    val activity = androidx.activity.compose.LocalActivity.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: activity?.window
+    DisposableEffect(enabled, window) {
+        val previous = activity?.requestedOrientation
+        val systemBars = WindowInsetsCompat.Type.systemBars()
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val behavior = controller?.systemBarsBehavior
+        if (enabled) {
+            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(systemBars)
+            if (!tv) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        onDispose {
+            if (enabled) {
+                controller?.show(systemBars)
+                if (behavior != null) controller.systemBarsBehavior = behavior
+                if (!tv && previous != null) activity.requestedOrientation = previous
+            }
+        }
+    }
+}
+
+@Composable
+internal fun VideoStage(song: Song, playback: Playback, music: Boolean, close: () -> Unit) {
+    val app = LocalContext.current.applicationContext as BrekayApp
+    var selected by remember(song.key) { mutableStateOf(song) }
+    var channel by remember(song.key) { mutableStateOf(false) }
+    val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    if (channel) {
+        PodcastChannel(selected, { channel = false }, { selected = it; channel = false },
+            { tracks, index -> close(); playback.play(tracks, index) }, app.source::moreFrom)
+    } else saved.SaveableStateProvider(selected.key) {
+        VideoContent(selected, playback, music && selected.key == song.key, { channel = true }, close)
+    }
+}
+
+@Composable
+private fun VideoContent(song: Song, playback: Playback, music: Boolean, openChannel: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as BrekayApp
     val tv = LocalTv.current
@@ -65,13 +119,16 @@ internal fun VideoDialog(song: Song, playback: Playback, close: () -> Unit) {
     var error by remember(song.key) { mutableStateOf<String?>(null) }
     var video by remember(song.key) { mutableStateOf<VideoState?>(null) }
     var browser by remember { mutableStateOf<WebView?>(null) }
-    LaunchedEffect(playback.playing) { if (playback.playing) playback.toggle() }
+    LaunchedEffect(playback.playing, song.key) { if (playback.playing) playback.toggle() }
     LaunchedEffect(song.key, attempt) {
         id = null
         video = null
         error = null
         id = withContext(Dispatchers.IO) {
-            runCatching { resolve(song, app.source).videoId }.getOrNull()?.takeIf(youtubeId::matches)
+            val direct = song.videoId.takeIf(youtubeId::matches)
+            val clip = if (music && !song.podcast && (direct != null || song.videoId.isBlank()))
+                runCatching { app.source.musicVideo(song) }.getOrNull() else null
+            clip ?: direct ?: runCatching { resolve(song, app.source).videoId }.getOrNull()?.takeIf(youtubeId::matches)
         }
         if (id == null) error = "Video untuk lagu ini belum ditemukan."
     }
@@ -92,14 +149,17 @@ internal fun VideoDialog(song: Song, playback: Playback, close: () -> Unit) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
             .onFailure { Toast.makeText(context, "Aplikasi video tidak tersedia.", Toast.LENGTH_SHORT).show() }
     }
-    Dialog(onDismissRequest = { if (full) full = false else exit() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    BackHandler { if (full) full = false else exit() }
+    ImmersiveVideo(full, tv)
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         val focus = remember { FocusRequester() }
         val problem = error
         val state = video
         val expanded = full && problem == null
         val colors = LocalPlayerColors.current
-        BoxWithConstraints(Modifier.fillMaxSize().coverBackground(colors).safeDrawingPadding().onPreviewKeyEvent {
+        BoxWithConstraints(Modifier.fillMaxSize()
+            .then(if (expanded) Modifier else Modifier.coverBackground(colors).safeDrawingPadding())
+            .onPreviewKeyEvent {
             val event = it.nativeKeyEvent
             val script = videoCommand(event.keyCode, state?.playing == true, expanded)
                 ?: return@onPreviewKeyEvent false
@@ -109,10 +169,11 @@ internal fun VideoDialog(song: Song, playback: Playback, close: () -> Unit) {
             val landscape = maxWidth > maxHeight
             val compact = maxHeight < 364.dp
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (!expanded && (!compact || problem != null)) Row(Modifier.fillMaxWidth().padding(horizontal = if (tv) 28.dp else 8.dp),
+                if (!expanded && (!compact || problem != null || song.podcast)) Row(Modifier.fillMaxWidth().padding(horizontal = if (tv) 28.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Action(R.drawable.ic_arrow_back, "Tutup video", click = exit)
-                    Label(if (landscape || problem != null) song.title else "VIDEO", 15, Heavy, modifier = Modifier.weight(1f))
+                    if (song.podcast && (landscape || problem != null)) Box(Modifier.weight(1f)) { ChannelLink(song, openChannel) }
+                    else Label(if (landscape || problem != null) song.title else if (music) "SEDANG DIPUTAR" else "PODCAST", 15, Heavy, modifier = Modifier.weight(1f))
                     TvButton("YouTube ↗", click = ::external)
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -142,12 +203,13 @@ internal fun VideoDialog(song: Song, playback: Playback, close: () -> Unit) {
                 if (problem == null && !expanded) {
                     if (!landscape) {
                         Label(song.title, 23, Heavy, modifier = Modifier.padding(horizontal = 20.dp), lines = 2, center = true)
-                        Label(song.artist, 14, Bold, Grey, Modifier.padding(horizontal = 14.dp))
+                        if (song.podcast) ChannelLink(song, openChannel)
+                        else Label(song.artist, 14, Bold, Grey, Modifier.padding(horizontal = 14.dp))
                         Spacer(Modifier.height(10.dp))
                     }
                     Row(Modifier.widthIn(max = 580.dp).fillMaxWidth().padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        if (compact) Action(R.drawable.ic_arrow_back, "Tutup video", click = exit)
+                        if (compact && !song.podcast) Action(R.drawable.ic_arrow_back, "Tutup video", click = exit)
                         VideoJump(-1, ::command)
                         SpeedButton(-1, state, ::command)
                         Box(Modifier.focusRequester(focus).size(48.dp).clip(CircleShape).background(colors.controls)
@@ -158,7 +220,7 @@ internal fun VideoDialog(song: Song, playback: Playback, close: () -> Unit) {
                         }
                         SpeedButton(1, state, ::command)
                         VideoJump(1, ::command)
-                        if (compact) TvButton("Perbesar") { full = true }
+                        if (compact) TvButton("Layar penuh") { full = true }
                     }
                     if (!compact) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -166,7 +228,14 @@ internal fun VideoDialog(song: Song, playback: Playback, close: () -> Unit) {
                         Spacer(Modifier.width(16.dp))
                         Label((state?.quality ?: "Kualitas") + " di ⚙ video", 12, Bold, Grey)
                         Spacer(Modifier.width(16.dp))
-                        TvButton("Perbesar") { full = true }
+                        TvButton("Layar penuh") { full = true }
+                    }
+                    if (music && !compact) Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Action(R.drawable.ic_skip_previous, "Sebelumnya", 28) { playback.skip(false, false) }
+                        TvButton("Kembali ke audio", click = exit)
+                        Action(R.drawable.ic_skip_next, "Berikutnya", 28) { playback.skip(true) }
                     }
                     if (!landscape || tv) Label(
                         if (tv) "Saat diperbesar, ← → geser 10 detik, ↑ ↓ atur kecepatan, OK putar atau jeda"

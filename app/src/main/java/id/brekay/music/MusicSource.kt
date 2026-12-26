@@ -17,6 +17,8 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQu
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.ContentAvailability
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -65,7 +67,32 @@ class YoutubeMusicSource(downloader: Downloader = WebRequests()) : MusicSource, 
         return songs
     }
 
+    internal fun jawaVideos(since: String): List<PodcastEpisode> {
+        val query = "lagu pop Jawa dangdut koplo terbaru official after:$since"
+        val search = YouTube.getSearchExtractor(query, listOf(
+            org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.VIDEOS), "")
+        search.fetchPage()
+        return search.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { item ->
+            val song = item.toSong() ?: return@mapNotNull null
+            if (song.seconds !in 120..480 || !jawaArtist.containsMatchIn(song.title + " " + song.artist))
+                return@mapNotNull null
+            PodcastEpisode(song, item.viewCount, item.uploadDate?.instant?.toEpochMilli() ?: 0)
+        }
+    }
+
+    internal fun musicVideo(song: Song): String? {
+        val target = cleanTrack(song.title, song.artist)
+        if (target.artist.isBlank()) return null
+        val search = YouTube.getSearchExtractor("${target.artist} ${target.title}", listOf(MUSIC_VIDEOS), "")
+        search.fetchPage()
+        val videos = search.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toSong() }
+            .filterNot { it.title.contains(Regex("(?i)lyrics?|lirik|official audio|karaoke")) }
+        return YoutubeMusicSource.matchSong(song.copy(seconds = 0), videos)?.videoId
+    }
+
     private fun StreamInfoItem.toSong(): Song? {
+        if (contentAvailability !in listOf(ContentAvailability.AVAILABLE, ContentAvailability.UNKNOWN)
+            || name.isBlank() || isShortFormContent) return null
         val videoId = url.substringAfter("watch?v=", "").substringBefore('&')
             .takeIf(videoPattern::matches) ?: return null
         val image = thumbnails.maxByOrNull { it.width }?.url.orEmpty()

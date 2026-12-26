@@ -23,13 +23,17 @@ class SongSearch(val source: MusicSource) {
         private set
     var playlists by mutableStateOf(emptyList<Playlist>())
         private set
+    var episodes by mutableStateOf(emptyList<PodcastEpisode>())
+        private set
+    var episodeError by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
         private set
     var songsFailed by mutableStateOf(false)
         private set
     var playlistsFailed by mutableStateOf(false)
         private set
-    val failed get() = !busy && (songsFailed || playlistsFailed) && songs.isEmpty() && playlists.isEmpty()
+    val failed get() = !busy && (songsFailed || playlistsFailed || episodeError) && songs.isEmpty() && playlists.isEmpty() && episodes.isEmpty()
     private var generation = 0
 
     fun edit(value: String) {
@@ -38,6 +42,8 @@ class SongSearch(val source: MusicSource) {
         if (query.isBlank()) filter = "Semua"
         songs = emptyList()
         playlists = emptyList()
+        episodes = emptyList()
+        episodeError = false
         busy = query.isNotBlank()
         songsFailed = false
         playlistsFailed = false
@@ -73,8 +79,18 @@ class SongSearch(val source: MusicSource) {
                 playlistsFailed = list == null
             }
         }
+        val spoken = async {
+            val provider = source as? PodcastSource ?: return@async
+            val query = if ("podcast" in value.lowercase()) value.trim() else "podcast ${value.trim()}"
+            val found = lookup { provider.episodes(query) }
+            if (generation == current) {
+                episodes = found.orEmpty().distinctBy { it.song.videoId }.take(20)
+                episodeError = found == null
+            }
+        }
         tracks.await()
         lists.await()
+        spoken.await()
         if (generation == current) busy = false
     }
 }

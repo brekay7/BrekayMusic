@@ -129,10 +129,10 @@ internal fun rememberPicks(search: SongSearch, library: Library, mood: String, s
             value = related + discovery.await()
         }
     }
-    val picks = remember(ranked, seed, mood, online.value, trending) {
+    val picks = remember(ranked, seed, mood, online.value, trending, library.available.until) {
         val related = online.value.filter { it.artist.equals(artist, ignoreCase = true) }
-        Picks(personalMix(ranked, related + trending, seed.toLong()), ranked.isEmpty(),
-            choosePicks(ranked, online.value + trending, selected, feed.previous, seed))
+        Picks(library.filtered(personalMix(ranked, related + trending, seed.toLong())), ranked.isEmpty(),
+            choosePicks(ranked, online.value + trending, selected, feed.previous, seed).filter(library.available::allowed))
     }
     SideEffect { feed.note(picks.songs) }
     return picks

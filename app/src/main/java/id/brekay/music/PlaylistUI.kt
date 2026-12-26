@@ -42,13 +42,17 @@ fun PlaylistRow(entry: Playlist, open: (Playlist) -> Unit) {
 @Composable
 fun SearchResults(search: SongSearch, actions: SongActions, open: (Playlist) -> Unit, retry: () -> Unit) {
     val filter = search.filter
-    val showSongs = filter != "Playlist"
-    val showLists = filter != "Lagu"
-    Choices(listOf("Semua", "Lagu", "Playlist"), filter) { search.filter = it }
-    val tracks = search.songs
+    val showSongs = filter == "Semua" || filter == "Lagu"
+    val showLists = filter == "Semua" || filter == "Playlist"
+    val showSpoken = filter == "Semua" || filter == "Podcast"
+    val podcasts = search.episodes
+    var watching by remember(search.query) { mutableStateOf<Song?>(null) }
+    watching?.let { VideoDialog(it, actions.playback) { watching = null } }
+    Choices(listOf("Semua", "Lagu", "Playlist", "Podcast"), filter) { search.filter = it }
+    val tracks = search.songs.filter { actions.library.available.allowed(it) || it.key in actions.library.downloadsByKey }
     val playlists = search.playlists
-    val empty = (!showLists || playlists.isEmpty()) && (!showSongs || tracks.isEmpty())
-    val problem = (showLists && search.playlistsFailed) || (showSongs && search.songsFailed)
+    val empty = (!showSpoken || podcasts.isEmpty()) && (!showLists || playlists.isEmpty()) && (!showSongs || tracks.isEmpty())
+    val problem = (showSpoken && search.episodeError) || (showLists && search.playlistsFailed) || (showSongs && search.songsFailed)
     if (search.busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
     key(filter, search.query) {
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -67,12 +71,25 @@ fun SearchResults(search: SongSearch, actions: SongActions, open: (Playlist) -> 
                     }
                     items(if (showSongs) playlists.take(2) else playlists) { PlaylistRow(it, open) }
                 }
+                if (showSpoken && podcasts.isNotEmpty()) {
+                    item { Heading("Episode podcast", if (filter == "Semua" && podcasts.size > 2)
+                        ({ search.filter = "Podcast" }) else null) }
+                    items(if (filter == "Semua") podcasts.take(2) else podcasts) { episode ->
+                        val song = episode.song
+                        SongRow(song, actions.playback.song?.key == song.key, { watching = song }) {
+                            Action(R.drawable.ic_video, "Tonton ${song.title}", 22, Accent) { watching = song }
+                            Action(R.drawable.ic_podcast, "Dengarkan ${song.title}", 22, Grey) {
+                                actions.playback.play(podcasts.map { it.song }, podcasts.indexOf(episode))
+                            }
+                        }
+                    }
+                }
                 if (showSongs && tracks.isNotEmpty()) {
                     item { Heading("Lagu") }
                     songRows(tracks, actions)
                 }
                 if (problem && !search.busy) item {
-                    val missing = if (search.playlistsFailed) "Playlist" else "Lagu"
+                    val missing = if (showLists && search.playlistsFailed) "Playlist" else if (showSongs && search.songsFailed) "Lagu" else "Podcast"
                     TextButton(onClick = retry, modifier = Modifier.tvFocus(true).padding(horizontal = 10.dp)) {
                         Label("$missing gagal dimuat. Coba lagi", 14, Bold, Accent)
                     }

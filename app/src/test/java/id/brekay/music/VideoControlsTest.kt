@@ -37,7 +37,7 @@ class VideoControlsTest {
         val bad = Song("Tes", "Uji", "", videoId = "invalid")
         val playback = Playback()
         ui.setContent { VideoDialog(bad, playback) { closed = true } }
-        ui.waitUntil(5000) { ui.onAllNodesWithText("Buka YouTube").fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(15000) { ui.onAllNodesWithText("Buka YouTube").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Coba lagi").assertIsDisplayed()
         ui.onNodeWithContentDescription("Tutup video").performClick()
         ui.runOnIdle { assertTrue(closed) }

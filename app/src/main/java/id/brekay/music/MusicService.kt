@@ -141,8 +141,15 @@ class MusicService : MediaSessionService() {
                     mixer.reset()
                     val id = player.currentMediaItem?.mediaId
                     if (id != null) {
-                        runCatching { resolver.invalidate(Song.decode(id)) }
-                        if (retried != id && player.playWhenReady) {
+                        val failed = runCatching { Song.decode(id) }.getOrNull()
+                        if (failed != null) resolver.invalidate(failed)
+                        // Only skip confirmed missing recordings. Leave a network outage
+                        // on the current item for retry and never loop over a broken queue.
+                        if (failed != null && !library.available.allowed(failed) && player.playWhenReady &&
+                            player.currentMediaItemIndex + 1 < player.mediaItemCount) {
+                            player.seekToDefaultPosition(player.currentMediaItemIndex + 1)
+                            player.prepare()
+                        } else if (retried != id && player.playWhenReady) {
                             retried = id
                             player.prepare()
                         }

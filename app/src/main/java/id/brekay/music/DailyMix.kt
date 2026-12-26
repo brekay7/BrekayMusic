@@ -62,6 +62,6 @@ internal fun Mix.playlist(day: Long): SavedPlaylist {
 internal fun dailyForDate(day: Long, ranked: List<Song>, saved: List<SavedPlaylist>): List<Mix> {
     val today = saved.filter { it.isDaily && it.mixDay == day }.associateBy { it.id }
     return dailyMixes(ranked, day).map { mix ->
-        today["mix:${mix.art}"]?.let { mix.copy(songs = it.songs) } ?: mix
+        today["mix:${mix.art}"]?.takeUnless { it.songs.any(Song::retired) }?.let { mix.copy(songs = it.songs) } ?: mix
     }
 }
