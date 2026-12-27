@@ -1,18 +1,26 @@
-# Brekay Music 0.14.0
+# Brekay Music 0.15.0
 
 | Perangkat | Unduhan |
 | --- | --- |
-| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.14.0/Brekay-Music-HP-0.14.0.apk) |
-| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.14.0/Brekay-Music-TV-0.14.0.apk) |
+| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-HP-0.15.0.apk) |
+| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-TV-0.15.0.apk) |
 
-### Yang baru
+### Video di pemutar utama
 
-- Cari episode melalui filter **Podcast**. Pilih **Tonton** atau **Dengarkan**, lalu tekan nama kanal di pemutar untuk melihat video lainnya.
-- Pilih **Video** di pemutar lagu untuk mencari klip yang cocok. Tekan **Layar penuh** untuk menonton video musik atau podcast. Gunakan tombol kembali untuk keluar dari layar penuh.
-- **Jawa Lagi Ramai** hadir di deretan Lagi populer dengan 50 lagu pop Jawa, campursari, dan koplo. Peringkat memakai jumlah penayangan serta usia hasil pencarian. Pilihan lokal mengisi daftar saat hasil terbatas.
-- Perbaikan pemutar video dan penyaringan rekaman yang tidak tersedia. Beberapa video hanya dapat diputar langsung di YouTube.
-- Aplikasi tetap bisa dipakai tanpa login. Statistik perangkat bersifat opsional dan nonaktif secara bawaan.
+- Pilih **Video** pada lagu atau **Tonton** pada podcast. Suara video menunggu gambar pertama. Pemutar mencoba format lain jika pemutaran gagal.
+- Ketuk gambar untuk mengakses kontrol putar, kecepatan, kualitas, dan layar penuh. Ketuk dua kali sisi kiri atau kanan untuk mundur atau maju 10 detik.
+- Pilih **Audio** untuk melanjutkan dari posisi video. Tekan nama kanal podcast untuk melihat episode lain.
 
-Pasang sesuai perangkat di atas versi lama. Pengguna 0.13.0 juga dapat membuka **Pengaturan → Periksa sekarang**. Android 8.0 atau lebih baru diperlukan.
+### Jelajahi musik dan podcast
 
-[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.14.0/README.md)
+- **Ganti lagu** hanya memperbarui rekomendasi musik. Mix dan tangga lagu tetap di tempatnya.
+- **Jawa Viral** berisi 50 lagu. Brekay memperkirakan popularitas dari jumlah penayangan dan usia unggahan YouTube selama 30 hari terakhir. Lagu kurasi melengkapi hasil yang terbatas atau saat perangkat offline.
+- Beranda punya pintasan mix populer. Pencarian menampilkan filter mix dan pratinjau episode. Podcast punya pilihan **Tonton** dan **Dengarkan** yang terpisah.
+
+### Privasi dan pemasangan
+
+**Bagikan statistik aktivitas** kini aktif secara bawaan. Tanpa login, aplikasi mengirim ID acak, jenis perangkat, dan versi saat aktif. Tidak ada nama atau riwayat putar yang dikirim ke layanan statistik. Untuk menonaktifkannya, pilih **Matikan** pada pemberitahuan pertama atau buka **Pengaturan → Bagikan statistik aktivitas**. Periksa kembali pilihan ini setelah memperbarui dari 0.14.0.
+
+Pasang APK yang sesuai di atas versi lama atau buka **Pengaturan → Periksa sekarang**. Memerlukan Android 8.0 atau lebih baru. Ketersediaan klip dan resolusi bergantung pada sumber, perangkat, serta izin pemutaran.
+
+[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.15.0/README.md)

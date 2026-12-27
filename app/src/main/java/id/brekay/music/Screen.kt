@@ -49,7 +49,6 @@ internal fun PlaybackClock(playback: Playback, showPlayer: Boolean) {
 @Composable
 fun BrekayScreen(library: Library, playback: Playback, search: SongSearch, television: Boolean = false) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    ActivityStats(library.statistics)
     val blocked = library.available.until
     val day by produceState(java.time.LocalDate.now().toEpochDay(), lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -61,7 +60,7 @@ fun BrekayScreen(library: Library, playback: Playback, search: SongSearch, telev
     }
     val ranked = remember(library.favorites, library.recent, library.plays, library.shelf.lists) {
         val savedTracks = library.shelf.lists.asSequence().filter { it.editable }.flatMap { it.songs }.take(40).toList()
-        (rankSongs(library) + savedTracks).distinctBy { it.identity() }
+        (rankSongs(library) + savedTracks).filterNot { it.podcast }.distinctBy { it.identity() }
     }
     val chart = rememberIndonesiaChart(search, library.dataSaver)
     val ranking = remember(chart, blocked, day) { chart?.copy(tracks = chart.tracks.filter(library.available::allowed)) }
@@ -102,9 +101,16 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
     var detail by rememberSaveable { mutableStateOf<String?>(null) }
     // Snapshot the mix when opened so playback never reorders the visible list.
     var personal by remember { mutableStateOf<Mix?>(null) }
-    val mix = personal?.let { opened -> daily.find { it.art == opened.art } ?: opened }
+    val mix = personal?.let { opened ->
+        if (opened.art == "jawa") hits.firstOrNull { it.art == opened.art } ?: opened
+        else daily.find { it.art == opened.art } ?: opened
+    }
         ?: catalog.find { it.art == detail }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(playback) {
+        playback.onPlayRequested = { if (playback.videoKey != null) expanded = true }
+        onDispose { playback.onPlayRequested = null }
+    }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var options by remember { mutableStateOf<Song?>(null) }
     var artistTrack by rememberSaveable { mutableStateOf<String?>(null) }
@@ -131,7 +137,7 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
     val songActions = remember(library, playback) { SongActions(library, playback) { options = it } }
     val navigate: (Page) -> Unit = { target ->
         if (target == Page.HOME) {
-            if (page == Page.HOME && mix == null) search.feed.refresh() else search.feed.refreshIfStale()
+            if (page == Page.HOME && mix == null) search.feed.refreshRecommendations() else search.feed.refreshIfStale()
         }
         page = target
         personal = null
@@ -185,7 +191,10 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
                             item {
                                 Spacer(Modifier.height(14.dp))
                                 PersonalCard(picks.mix, picks.starter, songActions) { personal = it }
-                                Recommendations(picks.songs, playback, feed::refresh)
+                                if (mood == "Semua") {
+                                    QuickMixes(hits, openMix)
+                                }
+                                Recommendations(picks.songs, playback, feed::refreshRecommendations)
                             }
                             if (mood == "Semua" && ranking != null) {
                                 if (ranking.tracks.isNotEmpty()) {
@@ -201,8 +210,11 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
                             }
                             item {
                                 Heading("Mix Brekay") { page = Page.ALL }
-                                Spacer(Modifier.height(6.dp))
-                                if (mood == "Semua") MixRow(daily, openMix)
+                                if (mood == "Semua") {
+                                    Label("Enam Daily Mix baru setiap hari", 13, color = Grey,
+                                        modifier = Modifier.padding(start = inset, bottom = 12.dp))
+                                    MixRow(daily, openMix)
+                                }
                             }
                             if (mood == "Semua") {
                                 item {
@@ -271,6 +283,21 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
         }
         if (queueOpen) QueueSheet(playback, library) { queueOpen = false }
         options?.let { SongSheet(it, songActions) { options = null } }
+    }
+}
+
+@Composable
+private fun QuickMixes(hits: List<Mix>, open: (Mix) -> Unit) {
+    val shortcuts = remember(hits) { hits.filter { it.art == "jawa" || it.art == "hotID" }.reversed() }
+    Row(Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        shortcuts.forEach { mix ->
+            Row(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp)).background(White.copy(.075f))
+                .clickable { open(mix) }, verticalAlignment = Alignment.CenterVertically) {
+                Cover(mix.art, Modifier.size(54.dp).clip(androidx.compose.ui.graphics.RectangleShape))
+                Label(mix.name, 13, Heavy, modifier = Modifier.padding(horizontal = 9.dp), lines = 2)
+            }
+        }
     }
 }
 

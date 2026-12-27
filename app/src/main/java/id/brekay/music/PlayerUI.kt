@@ -85,8 +85,11 @@ internal fun FullPlayer(playback: Playback, library: Library, collapse: () -> Un
     val art = artwork ?: rememberPlayingArtwork(song, true)
     val palette = animatedCoverColors(art.colors)
     CompositionLocalProvider(LocalPlayerColors provides palette) {
-        Box(Modifier.fillMaxSize().coverBackground(palette).safeDrawingPadding()) {
-            if (lyricsOpen) {
+        val video = playback.videoKey == song.key && !song.isLocal
+        Box(Modifier.fillMaxSize().coverBackground(palette).then(if (video) Modifier else Modifier.safeDrawingPadding())) {
+            if (video) {
+                key(song.key) { InlineVideo(song, playback, library, onArtist, collapse) }
+            } else if (lyricsOpen) {
                 key(song.key) { LyricsScreen(song, playback, library, lookup) { lyricsOpen = false } }
             } else {
                 PlayerControls(song, playback, library, art, collapse, queue, onArtist) { lyricsOpen = true }
@@ -100,11 +103,6 @@ private fun PlayerControls(song: Song, playback: Playback, library: Library, art
     collapse: () -> Unit, queue: () -> Unit, onArtist: (Song) -> Unit, showLyrics: () -> Unit) {
     val palette = LocalPlayerColors.current
     var adding by remember(song.key) { mutableStateOf(false) }
-    var video by rememberSaveable { mutableStateOf(false) }
-    if (video && !song.isLocal) {
-        VideoStage(song, playback, music = true) { video = false }
-        return
-    }
     if (adding) PlaylistPicker(song, library.shelf) { adding = false }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val compact = maxHeight < 720.dp
@@ -156,7 +154,7 @@ private fun PlayerControls(song: Song, playback: Playback, library: Library, art
                             }
                             if (!song.isLocal) {
                                 Spacer(Modifier.width(8.dp))
-                                Row(Modifier.clip(CircleShape).background(White.copy(.12f)).clickable { video = true }
+                                Row(Modifier.clip(CircleShape).background(White.copy(.12f)).clickable { playback.showVideo() }
                                     .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Glyph(R.drawable.ic_video, size = 17)
                                     Spacer(Modifier.width(6.dp))

@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             androidx.compose.runtime.CompositionLocalProvider(LocalUpdates provides updates) {
                 BrekayScreen(model.library, model.playback, model.search, television)
+                ActivityStats(model.library.statistics)
                 UpdatePrompt(updates)
             }
         }
@@ -95,13 +96,34 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
     var position by mutableStateOf(0L)
         private set
     val song get() = queue.getOrNull(index)
-    private var pending: Pair<List<Song>, Int>? = null
+    private data class Request(val tracks: List<Song>, val index: Int, val watch: Boolean)
+    private var pending: Request? = null
+    var videoKey by mutableStateOf<String?>(null)
+        private set
+
+    // Keep the queue in the session, but only the foreground video owns a playing decoder.
+    fun watch(songs: List<Song>, start: Int = 0) = select(songs, start, true)
+
+    fun showVideo() {
+        val track = song ?: return
+        if (track.isLocal) return
+        engine?.pause()
+        engine?.stop()
+        tick()
+        videoKey = track.key
+    }
+
+    fun stopVideo(resume: Boolean = false) {
+        if (videoKey == null) return
+        videoKey = null
+        if (resume && !playing) toggle()
+    }
 
     fun bind(player: Player) {
         engine = player
         player.addListener(this)
         sync(player)
-        pending?.let { (songs, start) -> play(songs, start) }
+        pending?.let { select(it.tracks, it.index, it.watch) }
         pending = null
         pendingRadio?.let { playRadio(it) }
         pendingRadio = null
@@ -135,18 +157,21 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
         duration = player.duration.takeIf { it > 0 } ?: ((song?.seconds ?: 0) * 1000)
         shuffled = player.shuffleModeEnabled
         repeat = player.repeatMode
+        if (playing || song?.key != videoKey) videoKey = null
         tick()
     }
 
     fun tick() { position = engine?.currentPosition?.coerceAtLeast(0) ?: 0 }
 
-    fun play(songs: List<Song>, start: Int = 0) {
+    fun play(songs: List<Song>, start: Int = 0) = select(songs, start, false)
+
+    private fun select(songs: List<Song>, start: Int, watch: Boolean) {
         if (start !in songs.indices) return
-        if (library != null && songs.any { !library.available.allowed(it) && it.key !in library.downloadsByKey }) {
+        if (!watch && library != null && songs.any { !library.available.allowed(it) && it.key !in library.downloadsByKey }) {
             val filtered = songs.filter { library.available.allowed(it) || it.key in library.downloadsByKey }
             if (filtered.isEmpty()) return
             val next = songs.take(start).count { library.available.allowed(it) || it.key in library.downloadsByKey }
-            play(filtered, next % filtered.size)
+            select(filtered, next % filtered.size, false)
             return
         }
         radio?.cancel()
@@ -154,13 +179,23 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
         radioTitle = null
         val player = engine
         if (player == null) {
-            pending = songs to start
+            pending = Request(songs, start, watch)
             return
         }
+        val video = watch && !songs[start].isLocal
+        if (video) {
+            player.pause()
+            player.stop()
+        }
         player.setMediaItems(songs.map(Song::mediaItem), start, 0)
+        // A stopped session can defer its timeline event until the next loop iteration.
+        if (video) sync(player)
+        videoKey = if (video) songs[start].key else null
         onPlayRequested?.invoke()
-        player.prepare()
-        player.play()
+        if (!video) {
+            player.prepare()
+            player.play()
+        }
     }
 
     fun playRadio(seed: Song) {

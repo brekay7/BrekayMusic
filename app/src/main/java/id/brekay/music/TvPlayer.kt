@@ -31,10 +31,11 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
     val palette = animatedCoverColors(art.colors)
     var panel by rememberSaveable { mutableStateOf(Panel.PLAY) }
     var adding by remember(song.key) { mutableStateOf(false) }
-    var video by rememberSaveable { mutableStateOf(false) }
-    if (video && !song.isLocal) {
+    if (playback.videoKey == song.key && !song.isLocal) {
         CompositionLocalProvider(LocalPlayerColors provides palette) {
-            VideoStage(song, playback, music = true) { video = false }
+            Box(Modifier.fillMaxSize().coverBackground(palette)) {
+                key(song.key) { InlineVideo(song, playback, library, artist, back) }
+            }
         }
         return
     }
@@ -104,7 +105,7 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
                             Spacer(Modifier.height(22.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 TvButton("Lirik", R.drawable.ic_lyrics) { panel = Panel.LYRICS }
-                                if (!song.isLocal) TvButton("Video", R.drawable.ic_video) { video = true }
+                                if (!song.isLocal) TvButton("Video", R.drawable.ic_video) { playback.showVideo() }
                                 TvButton("Antrean", R.drawable.ic_queue_music) { panel = Panel.QUEUE }
                                 TvButton("Lagu serupa") { panel = Panel.SIMILAR }
                             }

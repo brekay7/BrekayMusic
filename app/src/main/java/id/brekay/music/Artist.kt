@@ -60,9 +60,7 @@ internal fun ArtistLink(song: Song, size: Int, onArtist: (Song) -> Unit, color: 
 internal fun ArtistPage(seed: Song, source: MusicSource, actions: SongActions, close: () -> Unit,
     play: (List<Song>, Int) -> Unit) {
     if (seed.podcast && source is PodcastSource) {
-        var watching by remember(seed.key) { mutableStateOf<Song?>(null) }
-        PodcastChannel(seed, close, { watching = it }, play, source::moreFrom)
-        watching?.let { VideoDialog(it, actions.playback) { watching = null } }
+        PodcastChannel(seed, close, { close(); actions.playback.watch(listOf(it)) }, play, source::moreFrom)
         return
     }
     BackHandler(onBack = close)

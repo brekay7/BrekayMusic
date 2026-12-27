@@ -34,8 +34,6 @@ internal fun PodcastShelf(source: MusicSource, actions: SongActions) {
         (source as? PodcastSource)?.let { PodcastStore(context.getSharedPreferences("podcasts", 0), it) }
     }
     var genre by rememberSaveable { mutableStateOf(PodcastGenre.POPULAR) }
-    var watching by remember { mutableStateOf<Song?>(null) }
-    watching?.let { VideoDialog(it, actions.playback) { watching = null } }
 
     var refresh by remember(genre) { mutableIntStateOf(0) }
     var feed by remember(genre) { mutableStateOf<PodcastFeed?>(null) }
@@ -72,7 +70,10 @@ internal fun PodcastShelf(source: MusicSource, actions: SongActions) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = margin, end = margin / 2)
             .heightIn(min = if (tv) 54.dp else 68.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label("Podcast", if (tv) 24 else 29, Heavy, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Label("Podcast", if (tv) 24 else 29, Heavy)
+                Label("Tonton video atau dengarkan audionya", 13, color = Grey)
+            }
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Accent, strokeWidth = 2.dp)
             Action(R.drawable.ic_refresh, "Segarkan podcast", 22, Accent) { if (!busy) refresh++ }
         }
@@ -88,7 +89,7 @@ internal fun PodcastShelf(source: MusicSource, actions: SongActions) {
             val hint = when {
                 failed -> "Pembaruan gagal  ·  Daftar tersimpan"
                 feed?.stale == true -> "Daftar tersimpan"
-                else -> "YouTube Indonesia  ·  Berdasarkan penayangan dan waktu unggah"
+                else -> "${genre.title}  ·  ${episodes.size} episode di YouTube Indonesia"
             }
             Label(hint, 12, Bold, Grey, Modifier.padding(horizontal = margin, vertical = 12.dp), lines = 2)
             key(genre) {
@@ -98,7 +99,7 @@ internal fun PodcastShelf(source: MusicSource, actions: SongActions) {
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     itemsIndexed(episodes, key = { _, entry -> entry.song.videoId }) { index, entry ->
-                        EpisodeCard(entry, index, { watching = entry.song },
+                        EpisodeCard(entry, index, { actions.playback.watch(queue, index) },
                             { actions.playback.play(queue, index) }, { actions.options(entry.song) })
                     }
                 }
@@ -155,11 +156,9 @@ internal fun EpisodeCard(entry: PodcastEpisode, index: Int, video: () -> Unit, a
                     .padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Label("#${index + 1}", 13, Heavy, Black)
                 }
-                Row(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(CircleShape)
-                    .background(Black.copy(.86f)).padding(start = 7.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(R.drawable.ic_play_arrow, size = 19)
-                    Label("Tonton", 13, Heavy)
+                Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape)
+                    .background(Black.copy(.60f)), Alignment.Center) {
+                    Glyph(R.drawable.ic_play_arrow, "Tonton ${song.title}", 30)
                 }
                 Label(length, 12, Bold, White, Modifier.align(Alignment.BottomEnd).padding(12.dp)
                     .clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(.8f))
@@ -171,13 +170,21 @@ internal fun EpisodeCard(entry: PodcastEpisode, index: Int, video: () -> Unit, a
                 if (info.isNotBlank()) Label(info, 12, color = Grey, modifier = Modifier.padding(top = 6.dp))
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.height(44.dp).tvFocus().clickable(onClick = audio).padding(horizontal = 10.dp),
+            Row(Modifier.height(40.dp).clip(CircleShape).background(Neon).tvFocus(true)
+                .clickable(onClick = video).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glyph(R.drawable.ic_video, size = 18, tint = Black)
+                Spacer(Modifier.width(5.dp))
+                Label("Tonton", 13, Heavy, Black)
+            }
+            Spacer(Modifier.width(6.dp))
+            Row(Modifier.height(40.dp).clip(CircleShape).background(White.copy(.07f)).tvFocus(true)
+                .clickable(onClick = audio).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Glyph(R.drawable.ic_podcast, size = 19, tint = Accent)
                 Spacer(Modifier.width(6.dp))
-                Label("Dengarkan", 14, Bold)
+                Label("Dengarkan", 13, Bold)
             }
             Spacer(Modifier.weight(1f))
             if (options != null) Action(R.drawable.ic_more_horiz, "Opsi ${song.title}", 23, Grey, options)

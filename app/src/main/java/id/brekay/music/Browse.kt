@@ -55,7 +55,7 @@ fun SearchScreen(search: SongSearch, actions: SongActions, open: (Mix) -> Unit, 
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 decorationBox = { content ->
                     Box {
-                        if (search.query.isEmpty()) Label("Lagu, artis, atau playlist", 15, Bold, Grey)
+                        if (search.query.isEmpty()) Label("Lagu, artis, playlist, podcast", 15, Bold, Grey)
                         content()
                     }
                 })
@@ -64,8 +64,18 @@ fun SearchScreen(search: SongSearch, actions: SongActions, open: (Mix) -> Unit, 
         Spacer(Modifier.height(13.dp))
         when {
             search.query.isBlank() -> {
+                var category by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Semua") }
                 Heading("Jelajahi mix")
-                MixGrid(catalog, open)
+                Choices(listOf("Semua", "Harian", "Populer", "Suasana"), category) { category = it }
+                val entries = remember(category, catalog) {
+                    when (category) {
+                        "Harian" -> catalog.filter { it.art.startsWith("daily") }
+                        "Populer" -> catalog.filter { it.art in setOf("viral", "mega", "hotID", "jawa") }
+                        "Suasana" -> catalog.filter { it.category.isBlank() }
+                        else -> catalog
+                    }
+                }
+                key(category) { MixGrid(entries, open) }
             }
             else -> SearchResults(search, actions, openList) { attempt++ }
         }
@@ -153,7 +163,7 @@ fun Settings(library: Library, back: () -> Unit, equalizer: () -> Unit) {
         }
         item {
             Setting("Bagikan statistik aktivitas",
-                "Kirim ID acak, jenis perangkat dan versi saat aplikasi aktif. Tanpa nama atau lagu. Data dihapus setelah 30 hari tanpa aktivitas.",
+                "Saat aktif, kirim ID acak, jenis perangkat dan versi tiap 5 menit. Tanpa nama atau lagu. Data dihapus setelah 30 hari tanpa aktivitas.",
                 library.statistics.key != null, library.statistics::consent)
         }
         item {

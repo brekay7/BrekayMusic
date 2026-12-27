@@ -63,9 +63,9 @@ class VersionFourteenTest {
         assertTrue(lib.available.allowed(song.copy(localUri = "content://a/b")))
     }
 
-    @Test fun reportingIsOptInAndCanBeReset() {
+    @Test fun reportingIsOnByDefaultAndOptOutSurvivesRestart() {
         val lib = app.library
-        assertNull(lib.statistics.key)
+        assertNotNull(lib.statistics.key)
         lib.statistics.consent(true)
         val first = lib.statistics.key
         assertNotNull(first)

@@ -51,14 +51,14 @@ internal fun StreamInfoItem.toEpisode(minDuration: Long = 480, fromChannel: Stri
 }
 
 // A popularity estimate for Indonesian search results. It isn't an official YouTube chart.
-internal fun rankEpisodes(items: List<PodcastEpisode>, now: Long): List<PodcastEpisode> {
+internal fun rankEpisodes(items: List<PodcastEpisode>, now: Long, limit: Int = 20): List<PodcastEpisode> {
     return items.asSequence()
         .filter { it.published == 0L || now - it.published in 0..30 * DAY }
         .distinctBy { it.song.videoId }
         .sortedByDescending {
             val days = if (it.published == 0L) 30.0 else (now - it.published).toDouble() / DAY
             it.views.coerceAtLeast(1L) / (1.0 + days).pow(1.25)
-        }.take(20).toList()
+        }.take(limit).toList()
 }
 
 internal data class PodcastFeed(val episodes: List<PodcastEpisode>, val stale: Boolean = false)

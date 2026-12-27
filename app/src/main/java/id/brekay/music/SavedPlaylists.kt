@@ -29,7 +29,8 @@ data class SavedPlaylist(val id: String, val title: String, val owner: String, v
     companion object {
         fun decode(raw: String) = JSONObject(raw).run {
             val items = getJSONArray("songs")
-            SavedPlaylist(getString("id"), getString("title"), getString("owner"), getString("art"),
+            SavedPlaylist(getString("id"), if (getString("id") == "mix:jawa") "Jawa Viral" else getString("title"),
+                getString("owner"), getString("art"),
                 List(items.length()) { Song.decode(items.getString(it)) },
                 if (has("mixDay")) getLong("mixDay") else null)
         }

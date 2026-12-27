@@ -1,5 +1,6 @@
 package id.brekay.music
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,8 +47,7 @@ fun SearchResults(search: SongSearch, actions: SongActions, open: (Playlist) -> 
     val showLists = filter == "Semua" || filter == "Playlist"
     val showSpoken = filter == "Semua" || filter == "Podcast"
     val podcasts = search.episodes
-    var watching by remember(search.query) { mutableStateOf<Song?>(null) }
-    watching?.let { VideoDialog(it, actions.playback) { watching = null } }
+    val episodes = remember(podcasts) { podcasts.map { it.song } }
     Choices(listOf("Semua", "Lagu", "Playlist", "Podcast"), filter) { search.filter = it }
     val tracks = search.songs.filter { actions.library.available.allowed(it) || it.key in actions.library.downloadsByKey }
     val playlists = search.playlists
@@ -64,6 +64,13 @@ fun SearchResults(search: SongSearch, actions: SongActions, open: (Playlist) -> 
                     } else EmptyState(R.drawable.ic_search, "Tidak ada hasil", "Coba judul atau nama artis lain.")
                 }
             } else {
+                if (showSongs && tracks.isNotEmpty()) {
+                    val preview = filter == "Semua" && (podcasts.isNotEmpty() || playlists.isNotEmpty())
+                    item {
+                        Heading("Lagu", if (preview && tracks.size > 2) ({ search.filter = "Lagu" }) else null)
+                    }
+                    songRows(if (preview) tracks.take(2) else tracks, actions)
+                }
                 if (showLists && playlists.isNotEmpty()) {
                     item {
                         Heading("Playlist publik", if (showSongs && playlists.size > 2)
@@ -76,17 +83,31 @@ fun SearchResults(search: SongSearch, actions: SongActions, open: (Playlist) -> 
                         ({ search.filter = "Podcast" }) else null) }
                     items(if (filter == "Semua") podcasts.take(2) else podcasts) { episode ->
                         val song = episode.song
-                        SongRow(song, actions.playback.song?.key == song.key, { watching = song }) {
-                            Action(R.drawable.ic_video, "Tonton ${song.title}", 22, Accent) { watching = song }
-                            Action(R.drawable.ic_podcast, "Dengarkan ${song.title}", 22, Grey) {
-                                actions.playback.play(podcasts.map { it.song }, podcasts.indexOf(episode))
+                        val index = episodes.indexOf(song)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).tvFocus().clickable { actions.playback.watch(episodes, index) },
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp))) {
+                                    SongCover(song, Modifier.matchParentSize())
+                                    Box(Modifier.matchParentSize().background(Black.copy(.3f)), Alignment.Center) {
+                                        Glyph(R.drawable.ic_play_arrow, "Tonton ${song.title}", 30)
+                                    }
+                                }
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Label(song.title, 14, Heavy, lines = 2)
+                                    Label(song.artist, 12, color = Grey)
+                                }
+                            }
+                            Action(R.drawable.ic_podcast, "Dengarkan ${song.title}", 23, Accent) {
+                                actions.playback.play(episodes, index)
                             }
                         }
                     }
                 }
-                if (showSongs && tracks.isNotEmpty()) {
-                    item { Heading("Lagu") }
-                    songRows(tracks, actions)
+                if (filter == "Semua" && tracks.size > 2 && (podcasts.isNotEmpty() || playlists.isNotEmpty())) {
+                    item { Heading("Lagu lainnya") }
+                    songRows(tracks.drop(2), actions)
                 }
                 if (problem && !search.busy) item {
                     val missing = if (showLists && search.playlistsFailed) "Playlist" else if (showSongs && search.songsFailed) "Lagu" else "Podcast"

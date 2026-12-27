@@ -43,7 +43,7 @@ internal fun TvScreen(library: Library, playback: Playback, search: SongSearch, 
     val openMix: (Mix) -> Unit = { saved = it.playlist(day) }
     val navigate: (TvTab) -> Unit = {
         if (it == TvTab.HOME) {
-            if (tab == it && saved == null && web == null) search.feed.refresh()
+            if (tab == it && saved == null && web == null) search.feed.refreshRecommendations()
             else search.feed.refreshIfStale()
         }
         saved = null
@@ -91,7 +91,7 @@ internal fun TvScreen(library: Library, playback: Playback, search: SongSearch, 
     val art = playback.song?.let { rememberPlayingArtwork(it, player) }
     CompositionLocalProvider(LocalTv provides true) {
         Box(Modifier.fillMaxSize()
-            .onPreviewKeyEvent { playback.handleMediaKey(it.nativeKeyEvent) }
+            .onPreviewKeyEvent { playback.videoKey == null && playback.handleMediaKey(it.nativeKeyEvent) }
             .brekayBackground()) {
             if (artist != null) {
                 Box(Modifier.fillMaxSize().focusRequester(focus)) {
@@ -116,6 +116,7 @@ internal fun TvScreen(library: Library, playback: Playback, search: SongSearch, 
                                 val inLibrary = tab == TvTab.LIBRARY
                                 val entry = when {
                                     inLibrary -> library.shelf.lists.firstOrNull { it.id == initial.id }
+                                    initial.id == "mix:jawa" -> hits.firstOrNull { it.art == "jawa" }?.playlist(day)
                                     initial.isDaily -> daily.firstOrNull { "mix:${it.art}" == initial.id }?.playlist(day)
                                     else -> null
                                 } ?: initial
@@ -228,7 +229,7 @@ private fun TvHome(search: SongSearch, actions: SongActions, ranked: List<Song>,
                         .padding(horizontal = 12.dp)) {
                         Row(Modifier.fillMaxWidth().height(38.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Label("Rekomendasi", 20, Heavy, modifier = Modifier.weight(1f))
-                            Action(R.drawable.ic_refresh, "Segarkan rekomendasi", 20, Accent, feed::refresh)
+                            Action(R.drawable.ic_refresh, "Segarkan rekomendasi", 20, Accent, feed::refreshRecommendations)
                         }
                         picks.songs.take(3).forEach { song ->
                             Row(Modifier.height(48.dp).fillMaxWidth().tvFocus().clickable { playback.playRadio(song) }
@@ -246,7 +247,11 @@ private fun TvHome(search: SongSearch, actions: SongActions, ranked: List<Song>,
                 }
             }
             item {
-                TvSection("Daily Mix")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TvSection("Daily Mix")
+                    Spacer(Modifier.width(12.dp))
+                    Label("Diperbarui setiap hari", 13, color = Grey)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     daily.forEach { entry -> TvTile(entry, Modifier.width(width)) { open(entry) } }
                 }
@@ -254,7 +259,7 @@ private fun TvHome(search: SongSearch, actions: SongActions, ranked: List<Song>,
             item {
                 TvSection("Lagi populer")
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    hits.forEach { entry ->
+                    hits.sortedByDescending { it.art == "jawa" }.forEach { entry ->
                         Box(Modifier.weight(1f).height(118.dp).clip(RoundedCornerShape(12.dp)).tvFocus()
                             .clickable { open(entry) }) {
                             Cover(entry.art, Modifier.matchParentSize())

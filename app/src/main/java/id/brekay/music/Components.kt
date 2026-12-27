@@ -340,13 +340,13 @@ fun Hero(mix: Mix, detail: () -> Unit, play: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = inset).clip(shape)
         .border(1.dp, White.copy(.14f), shape).tvFocus().clickable(onClick = detail)) {
         HeroArt(mix.art)
-        Column(Modifier.padding(horizontal = 21.dp, vertical = 21.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             HeroBadge()
             Spacer(Modifier.height(13.dp))
             Label(mix.name, if (mix.name.length > 11) 32 else 36, Heavy, lines = 2, spacing = -1.45)
             Label(mix.artists, 13, Bold, White.copy(.87f), lines = 2,
                 modifier = Modifier.fillMaxWidth(.78f).padding(top = 4.dp))
-            Spacer(Modifier.height(25.dp))
+            Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PrimaryButton("Putar", onClick = play)
                 Spacer(Modifier.weight(1f))

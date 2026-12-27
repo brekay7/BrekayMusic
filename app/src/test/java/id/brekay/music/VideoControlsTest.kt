@@ -1,9 +1,13 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package id.brekay.music
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -15,31 +19,76 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], qualifiers = "w320dp-h640dp-xhdpi")
 class VideoControlsTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private val app get() = ApplicationProvider.getApplicationContext<BrekayApp>()
 
     @Test fun doubleTapChangesSpeedWithoutAlsoSeeking() {
-        val commands = mutableListOf<String>()
+        val commands = mutableListOf<Pair<Int, Boolean>>()
         ui.setContent {
             Row {
-                VideoJump(-1) { commands.add(it) }
-                VideoJump(1) { commands.add(it) }
+                VideoJump(-1) { step, rate -> commands.add(step to rate) }
+                VideoJump(1) { step, rate -> commands.add(step to rate) }
             }
         }
         ui.onNodeWithText("−10 dtk").performTouchInput { doubleClick() }
         ui.onNodeWithText("+10 dtk").performTouchInput { doubleClick() }
         ui.onNodeWithText("+10 dtk").performClick()
-        // combinedClickable waits out the double-tap window before dispatching a single click.
         ui.mainClock.advanceTimeBy(700)
-        ui.runOnIdle { assertEquals(listOf("rate(-1)", "rate(1)", "jump(10)"), commands) }
+        ui.runOnIdle { assertEquals(listOf(-1 to true, 1 to true, 1 to false), commands) }
     }
 
-    @Test fun malformedVideoIdFallsBackWithoutLoadingAWebView() {
-        var closed = false
-        val bad = Song("Tes", "Uji", "", videoId = "invalid")
+    @Test fun failedVideoKeepsChannelAndRetryInsidePhonePlayer() {
+        val song = Song("Wawancara", "Studio", "pop", videoId = "invalid", podcast = true)
         val playback = Playback()
-        ui.setContent { VideoDialog(bad, playback) { closed = true } }
-        ui.waitUntil(15000) { ui.onAllNodesWithText("Buka YouTube").fetchSemanticsNodes().isNotEmpty() }
+        val engine = ui.runOnIdle { videoDecoder(app).also { playback.bind(it); playback.watch(listOf(song)) } }
+        try {
+            var channel: Song? = null
+            ui.setContent { FullPlayer(playback, app.library, {}, {}, { channel = it }) }
+            ui.waitUntil(12000) { ui.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Dengarkan").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Tutup pemutar").assertIsDisplayed()
+            ui.onNodeWithText("Studio").performClick()
+            ui.runOnIdle { assertEquals(song, channel); assertFalse(engine.playWhenReady) }
+        } finally { ui.runOnIdle { playback.unbind(); engine.release() } }
+    }
+
+    @Test fun fullscreenKeepsTheSamePlayerAndOffersControlsInPlace() {
+        val song = Song("Episode", "Studio", "pop", videoId = "invalid", podcast = true)
+        val playback = Playback()
+        val loading = java.util.concurrent.CountDownLatch(1)
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        try {
+            ui.setContent {
+                InlineVideo(song, playback, app.library, {}, {}) {
+                    requests.incrementAndGet()
+                    loading.await(20, java.util.concurrent.TimeUnit.SECONDS)
+                    emptyList()
+                }
+            }
+            ui.waitUntil(10000) { requests.get() > 0 }
+            ui.onNodeWithText("Episode").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Posisi video").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Kecepatan video").performClick()
+            ui.onNodeWithText("1.25×").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Layar penuh").performClick()
+            ui.onNodeWithText("Episode").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Keluar layar penuh").performClick()
+            ui.onNodeWithText("Episode").assertIsDisplayed()
+            ui.onNodeWithText("1.25×").assertIsDisplayed()
+            ui.runOnIdle { assertEquals(1, requests.get()) }
+        } finally { loading.countDown() }
+    }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-mdpi")
+    fun tvRetryIsFocusableAndKeepsTitle() {
+        val song = Song("Episode", "Studio", "pop", videoId = "invalid", podcast = true)
+        ui.setContent {
+            CompositionLocalProvider(LocalTv provides true) {
+                InlineVideo(song, Playback(), app.library, {}, {}, { emptyList() })
+            }
+        }
+        ui.waitUntil(12000) { ui.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Coba lagi").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Tutup video").performClick()
-        ui.runOnIdle { assertTrue(closed) }
+        ui.onNodeWithText("Episode").assertIsDisplayed()
+        ui.onNodeWithText("Studio").assertIsDisplayed()
     }
 }

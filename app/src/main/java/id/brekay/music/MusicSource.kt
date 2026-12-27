@@ -67,17 +67,25 @@ class YoutubeMusicSource(downloader: Downloader = WebRequests()) : MusicSource, 
         return songs
     }
 
-    internal fun jawaVideos(since: String): List<PodcastEpisode> {
-        val query = "lagu pop Jawa dangdut koplo terbaru official after:$since"
+    internal fun jawaVideos(keywords: String, since: String): List<PodcastEpisode> {
+        val query = "$keywords after:$since"
         val search = YouTube.getSearchExtractor(query, listOf(
             org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.VIDEOS), "")
         search.fetchPage()
-        return search.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { item ->
-            val song = item.toSong() ?: return@mapNotNull null
-            if (song.seconds !in 120..480 || !jawaArtist.containsMatchIn(song.title + " " + song.artist))
-                return@mapNotNull null
-            PodcastEpisode(song, item.viewCount, item.uploadDate?.instant?.toEpochMilli() ?: 0)
+        val tracks = mutableListOf<PodcastEpisode>()
+        var page = search.initialPage
+        // Limit discovery to two pages for each topic. Keep page one on a partial outage.
+        for (i in 1..2) {
+            for (item in page.items.filterIsInstance<StreamInfoItem>()) {
+                val song = item.toSong() ?: continue
+                if (!jawaCandidate(song) || item.viewCount <= 0L) continue
+                val date = item.uploadDate?.instant?.toEpochMilli() ?: continue
+                tracks += PodcastEpisode(song, item.viewCount, date)
+            }
+            if (i == 2 || !page.hasNextPage() || Thread.currentThread().isInterrupted) break
+            page = runCatching { search.getPage(page.nextPage) }.getOrNull() ?: break
         }
+        return tracks
     }
 
     internal fun musicVideo(song: Song): String? {

@@ -4,41 +4,45 @@
 
 Pemutar musik dan podcast berbahasa Indonesia untuk **Android 8.0+**, **Android TV**, dan **Google TV**. Susun playlist pribadi, temukan Daily Mix baru setiap hari, lalu pilih untuk mendengarkan audio atau menonton video.
 
-**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.14.0](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
+**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.15.0](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
 
 ![Tampilan Brekay Music di HP dan Android TV](docs/preview.jpg)
 
 ## Pilih APK untuk perangkatmu
 
-| Perangkat | Unduh versi 0.14.0 | Navigasi |
+| Perangkat | Unduh versi 0.15.0 | Navigasi |
 | --- | --- | --- |
-| HP dan tablet Android | [Brekay-Music-HP-0.14.0.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.14.0/Brekay-Music-HP-0.14.0.apk) | Sentuh dan geser |
-| Android TV dan Google TV | [Brekay-Music-TV-0.14.0.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.14.0/Brekay-Music-TV-0.14.0.apk) | Tombol arah, OK, Kembali, dan tombol media |
+| HP dan tablet Android | [Brekay-Music-HP-0.15.0.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-HP-0.15.0.apk) | Sentuh dan geser |
+| Android TV dan Google TV | [Brekay-Music-TV-0.15.0.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-TV-0.15.0.apk) | Tombol arah, OK, Kembali, dan tombol media |
 
 Unduh satu APK sesuai perangkat. Untuk TV, salin berkas melalui USB atau transfer file. Buka APK melalui pengelola berkas, lalu pilih **Instal**. Jika Android meminta izin memasang aplikasi, berikan hanya kepada pengelola berkas yang digunakan dan cabut lagi setelah instalasi.
 
-**Sudah memakai 0.13.0?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
+**Sudah memakai 0.14.0?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
 
 Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay7/BrekayMusic/releases) saat aplikasi dibuka atau kembali aktif, paling sering sekali dalam 24 jam. Jika tersedia versi baru, aplikasi menawarkan APK sesuai perangkat. Android tetap meminta konfirmasi pemasangan. Pemeriksaan otomatis bisa dimatikan di **Pengaturan**.
 
 ## Jelajahi Brekay
 
-- **Beranda** menyajikan rekomendasi dari riwayat dan favorit, Daily Mix 1–6, Lagi Viral, Mega Hit Mix, Hot Hits Indonesia, serta Jawa Lagi Ramai. Playlist Jawa menggabungkan unggahan terbaru yang populer dengan lagu kurasi. Tiap Daily Mix berisi 50 lagu. Mix yang disimpan di Koleksi mengikuti pergantian hari di perangkat.
-- **Cari** menemukan lagu, artis, playlist publik, dan episode podcast. Buka nama artis di pemutar untuk melihat lagu lainnya.
+- **Beranda** menyajikan rekomendasi dari riwayat dan favorit, Daily Mix 1–6, Lagi Viral, Mega Hit Mix, Hot Hits Indonesia, serta **Jawa Viral**. Pilih **Ganti lagu** untuk memperbarui rekomendasi tanpa mengubah mix, tangga lagu, atau suasana yang dipilih. Jawa Viral mengurutkan hasil pencarian YouTube selama 30 hari terakhir berdasarkan penayangan dan usia unggahan. Brekay menyimpan hasil selama enam jam dan melengkapi daftar dengan kurasi jika hasil kurang dari 50 lagu. Tiap Daily Mix berisi 50 lagu. Mix yang disimpan di Koleksi mengikuti pergantian hari di perangkat.
+- **Cari** menemukan lagu, artis, playlist publik, dan episode podcast. Saat kolom pencarian kosong, gunakan filter Harian, Populer, atau Suasana untuk menjelajahi mix. Buka nama artis di pemutar untuk melihat lagu lainnya.
 - **Podcast** menampilkan episode YouTube Indonesia. Pilih **Lagi ramai**, Komedi, Horor, Isu terkini, Bisnis, Olahraga, Teknologi, atau Kesehatan. Brekay mengurutkan hasil pencarian berdasarkan jumlah penayangan dan usia unggahan. Ini perkiraan popularitas yang dihitung aplikasi. Pilih **Tonton** untuk video atau **Dengarkan** untuk audio. Tekan nama kanal di pemutar untuk membuka video lainnya dari kanal yang sama.
 - **Koleksi** menyimpan playlist buatanmu, favorit, dan unduhan. **Unduh semua** mengambil isi playlist saat itu. Perubahan Daily Mix berikutnya tidak memicu unduhan otomatis.
 - **Pemutar** menyediakan lirik tersinkron jika tersedia, fakta lagu, antrean yang bisa disusun ulang, dan rekomendasi lagu serupa. Di Pengaturan tersedia equalizer enam pita, kualitas audio hingga Very High, gapless, durasi fade, serta opsi melewati bagian hening.
 
 ### Kontrol video
 
-Pilih **Video** di pemutar atau **Tonton** pada episode podcast. Pemutaran audio dijeda saat video dibuka. Tekan **Layar penuh** untuk memperbesar video dan **Kembali** untuk kembali ke kontrol pemutar. Jika klip musik tidak ditemukan, video asli dapat berupa sampul statis. Pilihan resolusi dan kecepatan mengikuti dukungan video dan pemutar YouTube.
+Pilih **Video** di pemutar lagu atau **Tonton** pada episode podcast. Gambar muncul langsung di pemutar. Ketuk video untuk menampilkan kontrol. Brekay menunggu gambar pertama sebelum membuka suara dan mencoba format lain jika pemutaran gagal. Bila tidak ada klip musik yang cocok, unggahan asli bisa berisi sampul statis.
 
-| Tindakan | HP | TV setelah memilih **Layar penuh** |
+| Tindakan | HP | TV |
 | --- | --- | --- |
-| Putar atau jeda | Tombol putar | OK |
-| Mundur atau maju 10 detik | Ketuk **−10 dtk** atau **+10 dtk** sekali | ← atau → |
-| Perlambat atau percepat | Ketuk dua kali **−10 dtk** atau **+10 dtk**, atau gunakan tombol **−** dan **+** | ↓ atau ↑ |
-| Pilih kualitas | Buka ⚙ di video jika tersedia | Gunakan menu pemutar YouTube jika tersedia |
+| Putar atau jeda | Tekan tombol tengah | Tombol media atau OK pada kontrol putar |
+| Mundur atau maju 10 detik | Ketuk dua kali sisi kiri atau kanan video, atau tekan **−10 dtk** atau **+10 dtk** | Pilih tombol waktu atau tekan ← atau → saat kontrol layar penuh tersembunyi |
+| Perlambat atau percepat | Tekan angka kecepatan, atau ketuk dua kali **−10 dtk** atau **+10 dtk** | Pilih angka kecepatan, atau tekan ↓ atau ↑ saat kontrol layar penuh tersembunyi |
+| Ganti kualitas | Tekan angka resolusi | Pilih angka resolusi, lalu tekan OK |
+| Perbesar atau perkecil | Tekan ikon layar penuh atau gunakan Kembali | Pilih ikon layar penuh atau gunakan Kembali |
+| Lanjutkan dengan suara saja | Tekan **Audio** | Pilih **Audio** |
+
+Pilihan kualitas mengikuti format yang tersedia hingga 1080p. Hemat data memprioritaskan 360p. Kecepatan dapat diatur dari 0,5× hingga 2×. Video dijeda saat aplikasi ditinggalkan.
 
 Di **Antrean** TV, sorot ikon pindah pada lagu, tekan **OK**, tentukan posisi dengan ↑ atau ↓, lalu tekan **OK** lagi. Tekan **Kembali** untuk membatalkan. Di equalizer, ↑ dan ↓ memilih frekuensi, sedangkan ← dan → mengubah level sebesar 1 dB.
 
@@ -47,13 +51,13 @@ Di **Antrean** TV, sorot ikon pindah pada lagu, tekan **OK**, tentukan posisi de
 | Gejala | Langkah yang bisa dicoba |
 | --- | --- |
 | Sampul kosong atau satu lagu gagal diputar | Pilih **Coba lagi**. Jika rekaman tidak tersedia, cari judul dan artis untuk memilih versi lain. |
-| Video gagal dibuka | Perbarui Android System WebView atau pilih **Buka YouTube**. Beberapa kanal membatasi pemutaran di aplikasi lain. |
+| Video gagal dibuka | Tekan **Coba lagi** atau pilih **Dengarkan**. Format atau izin putar dapat berbeda antarvideo. |
 | Daftar podcast kosong | Periksa koneksi dan pilih genre lain. Saat Hemat data aktif, tekan **Muat podcast** untuk mengambil episode baru. |
 | Pembaruan ditolak Android | Pastikan APK sesuai perangkat dan berasal dari penanda tangan yang sama. Menghapus aplikasi juga menghapus data lokal. |
 
 ## Privasi dan sumber
 
-Brekay tidak memerlukan login. **Bagikan statistik aktivitas** di Pengaturan bersifat sukarela dan secara bawaan mati. Saat aktif, aplikasi mengirim ID instalasi acak, jenis perangkat HP/TV, dan versi aplikasi setiap lima menit selama aplikasi tampil. Layanan statistik hanya menyimpan hash ID, jenis perangkat, versi, dan waktu aktif terakhir. Data dihapus melalui pembersihan harian setelah 30 hari tidak aktif. Menonaktifkan opsi ini menghentikan pengiriman dan menghapus ID lokal. Dashboard menampilkan jumlah instalasi aktif tanpa identitas pengguna.
+Brekay tidak memerlukan login. **Bagikan statistik aktivitas** di Pengaturan aktif secara bawaan sejak 0.15.0. Pemberitahuan pertama menyediakan tombol **Matikan** sebelum pengiriman. Versi 0.14.0 belum membedakan pengaturan awal dari pilihan nonaktif. Periksa kembali pengaturan setelah memperbarui aplikasi. Mulai versi ini, pilihan nonaktif disimpan. Saat aktif, aplikasi mengirim ID instalasi acak, jenis perangkat HP/TV, dan versi aplikasi setiap lima menit selama aplikasi tampil. Layanan statistik hanya menyimpan hash ID, jenis perangkat, versi, dan waktu aktif terakhir. Data dihapus melalui pembersihan harian setelah 30 hari tidak aktif. Menonaktifkan opsi ini menghentikan pengiriman dan menghapus ID lokal. Dashboard menampilkan jumlah instalasi aktif tanpa identitas pengguna.
 
 Riwayat, favorit, playlist, dan unduhan tersimpan di perangkat masing-masing tanpa sinkronisasi antarperangkat. Permintaan pencarian, media, gambar, lirik, dan pemeriksaan versi dapat mengirimkan alamat IP serta data permintaan kepada penyedia terkait.
 

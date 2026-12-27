@@ -134,9 +134,13 @@ class ScreenTest {
         ui.onNodeWithText("Tren Indonesia").assertDoesNotExist()
         ui.onNodeWithText("Mix untukmu").assertIsDisplayed()
         ui.onNodeWithText("Rekomendasi").assertIsDisplayed()
-        val first = search.feed.order("Semua").first()
+        val first = search.feed.order("Semua")
+        val rotation = search.feed.recommendationRound
         ui.onNodeWithContentDescription("Segarkan rekomendasi").performClick()
-        ui.runOnIdle { assertNotEquals(first, search.feed.order("Semua").first()) }
+        ui.runOnIdle {
+            assertEquals(first, search.feed.order("Semua"))
+            assertEquals(rotation + 1, search.feed.recommendationRound)
+        }
         capture("Personal")
         ui.onNodeWithText("Mix untukmu").performClick()
         ui.onNodeWithText("Monokrom").assertIsDisplayed()

@@ -30,14 +30,21 @@ private val mixProfiles by lazy {
 internal class HomeFeed {
     var round by mutableIntStateOf(Random.nextInt(1_000_000))
         private set
+    var recommendationRound by mutableIntStateOf(round)
+        private set
     private var shown = emptyList<Song>()
     var previous = emptyList<Song>()
         private set
     private var lastRefresh = android.os.SystemClock.elapsedRealtime()
     private val results = android.util.LruCache<String, List<Song>>(5)
 
-    fun refresh() {
+    fun refreshRecommendations() {
         previous = shown
+        recommendationRound++
+    }
+
+    fun refresh() {
+        refreshRecommendations()
         round++
         results.evictAll()
         lastRefresh = android.os.SystemClock.elapsedRealtime()
@@ -105,7 +112,7 @@ internal fun rememberPicks(search: SongSearch, library: Library, mood: String, s
             delay(60_000)
         }
     }
-    val seed = feed.round
+    val seed = feed.recommendationRound
     val trending = remember(domestic, seed, mood) {
         if (mood == "Semua") domestic.take(24).shuffled(Random(seed)).take(6) else emptyList()
     }
@@ -129,9 +136,13 @@ internal fun rememberPicks(search: SongSearch, library: Library, mood: String, s
             value = related + discovery.await()
         }
     }
-    val picks = remember(ranked, seed, mood, online.value, trending, library.available.until) {
-        val related = online.value.filter { it.artist.equals(artist, ignoreCase = true) }
-        Picks(library.filtered(personalMix(ranked, related + trending, seed.toLong())), ranked.isEmpty(),
+    // Only a new home session, taste, or chart can change the personal playlist.
+    val mix = remember(ranked, feed.round, domestic, mood, library.available.until) {
+        val charts = if (mood == "Semua") domestic.take(24) else emptyList()
+        library.filtered(personalMix(ranked, charts, feed.round.toLong()))
+    }
+    val picks = remember(mix, ranked, seed, mood, online.value, trending, library.available.until) {
+        Picks(mix, ranked.isEmpty(),
             choosePicks(ranked, online.value + trending, selected, feed.previous, seed).filter(library.available::allowed))
     }
     SideEffect { feed.note(picks.songs) }
@@ -143,7 +154,12 @@ internal fun Recommendations(songs: List<Song>, playback: Playback, refresh: () 
     Row(Modifier.fillMaxWidth().padding(start = inset, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Label("Rekomendasi", 22, Heavy, modifier = Modifier.weight(1f))
-        Action(R.drawable.ic_refresh, "Segarkan rekomendasi", 22, Accent, refresh)
+        Row(Modifier.height(44.dp).clip(CircleShape).clickable(onClick = refresh)
+            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Glyph(R.drawable.ic_refresh, "Segarkan rekomendasi", 18, Accent)
+            Spacer(Modifier.width(6.dp))
+            Label("Ganti lagu", 13, Bold, Accent)
+        }
     }
     Spacer(Modifier.height(4.dp))
     key(songs.firstOrNull()?.key) {
