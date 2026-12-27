@@ -134,6 +134,10 @@ internal class VideoSession(
         player.setPlaybackSpeed(speed)
     }
 
+    fun detach(view: android.view.TextureView) {
+        if (!released) player.clearVideoTextureView(view)
+    }
+
     fun release() {
         if (released) return
         tick()

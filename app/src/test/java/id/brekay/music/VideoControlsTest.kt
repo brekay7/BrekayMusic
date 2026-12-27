@@ -54,15 +54,16 @@ class VideoControlsTest {
     @Test fun fullscreenKeepsTheSamePlayerAndOffersControlsInPlace() {
         val song = Song("Episode", "Studio", "pop", videoId = "invalid", podcast = true)
         val playback = Playback()
+        val engine = ui.runOnIdle { videoDecoder(app).also { playback.bind(it); playback.watch(listOf(song)) } }
         val loading = java.util.concurrent.CountDownLatch(1)
         val requests = java.util.concurrent.atomic.AtomicInteger()
         try {
             ui.setContent {
-                InlineVideo(song, playback, app.library, {}, {}) {
+                FullPlayer(playback, app.library, {}, {}, loadVideo = {
                     requests.incrementAndGet()
                     loading.await(20, java.util.concurrent.TimeUnit.SECONDS)
                     emptyList()
-                }
+                })
             }
             ui.waitUntil(10000) { requests.get() > 0 }
             ui.onNodeWithText("Episode").assertIsDisplayed()
@@ -75,20 +76,32 @@ class VideoControlsTest {
             ui.onNodeWithText("Episode").assertIsDisplayed()
             ui.onNodeWithText("1.25×").assertIsDisplayed()
             ui.runOnIdle { assertEquals(1, requests.get()) }
-        } finally { loading.countDown() }
+        } finally {
+            loading.countDown()
+            ui.runOnIdle { playback.unbind(); engine.release() }
+        }
     }
 
     @Test @Config(qualifiers = "w960dp-h540dp-land-mdpi")
     fun tvRetryIsFocusableAndKeepsTitle() {
         val song = Song("Episode", "Studio", "pop", videoId = "invalid", podcast = true)
-        ui.setContent {
-            CompositionLocalProvider(LocalTv provides true) {
-                InlineVideo(song, Playback(), app.library, {}, {}, { emptyList() })
+        val playback = Playback()
+        val engine = ui.runOnIdle { videoDecoder(app).also { playback.bind(it); playback.watch(listOf(song)) } }
+        try {
+            val actions = SongActions(app.library, playback) {}
+            ui.setContent {
+                CompositionLocalProvider(LocalTv provides true) {
+                    TvPlayer(actions, PlayingArtwork(), {}, {}, loadVideo = { emptyList() })
+                }
             }
-        }
-        ui.waitUntil(12000) { ui.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("Coba lagi").assertIsDisplayed()
-        ui.onNodeWithText("Episode").assertIsDisplayed()
-        ui.onNodeWithText("Studio").assertIsDisplayed()
+            ui.waitUntil(12000) { ui.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Coba lagi").assertIsDisplayed()
+            ui.onNodeWithText("Episode").assertIsDisplayed()
+            ui.onNodeWithText("Studio").assertIsDisplayed()
+            ui.onNodeWithText("Antrean").assertIsDisplayed()
+            ui.onNodeWithText("Sampul").performClick()
+            ui.onNodeWithContentDescription("Balik sampul untuk video").assertIsDisplayed().performClick()
+            ui.onNodeWithText("Sampul").assertIsDisplayed()
+        } finally { ui.runOnIdle { playback.unbind(); engine.release() } }
     }
 }

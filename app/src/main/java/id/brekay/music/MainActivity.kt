@@ -260,6 +260,14 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
     fun go(to: Int) {
         val player = engine ?: return
         if (to !in queue.indices) return
+        if (videoKey != null && !queue[to].isLocal) {
+            if (to != index) {
+                player.seekToDefaultPosition(to)
+                sync(player)
+                videoKey = queue[to].key
+            }
+            return
+        }
         player.seekToDefaultPosition(to)
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
@@ -267,7 +275,7 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
 
     fun skip(next: Boolean, restart: Boolean = true) {
         val player = engine ?: return
-        if (restart && !next && player.currentPosition > 3_000L) player.seekTo(0)
+        if (videoKey == null && restart && !next && player.currentPosition > 3_000L) player.seekTo(0)
         else {
             val target = if (next) player.nextMediaItemIndex else player.previousMediaItemIndex
             go(if (target in queue.indices) target else if (next) 0 else queue.lastIndex)

@@ -171,18 +171,7 @@ fun Settings(library: Library, back: () -> Unit, equalizer: () -> Unit) {
                 library.keepHistory, library::enableHistory)
         }
         item {
-            LocalUpdates.current?.let { updates ->
-                Setting("Pembaruan otomatis", "Periksa versi $edition di GitHub setiap hari saat aplikasi dibuka.",
-                    updates.enabled, updates::enable)
-                Column(Modifier.padding(horizontal = inset)) {
-                    updates.notice?.let { Label(it, 13, color = Grey, lines = 2) }
-                    TextButton(onClick = {
-                        if (updates.release != null) updates.visible = true else updates.checkNow(true)
-                    }, enabled = !updates.busy, modifier = Modifier.tvFocus()) {
-                        Text(if (updates.release == null) "Periksa sekarang" else "Lihat pembaruan", color = Accent)
-                    }
-                }
-            }
+            LocalUpdates.current?.let { UpdateCard(it) }
         }
         item {
             Column(Modifier.padding(inset)) {

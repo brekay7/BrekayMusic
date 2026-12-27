@@ -82,6 +82,22 @@ class VideoTest {
         } finally { playback.unbind(); player.release() }
     }
 
+    @Test fun externalTrackChangeClearsThePreviousVideo() {
+        val playback = Playback()
+        val player = videoDecoder(app)
+        try {
+            player.setMediaItems(mixes.first().songs.take(2).map(Song::mediaItem))
+            playback.bind(player)
+            playback.showVideo()
+            assertEquals(playback.song?.key, playback.videoKey)
+            player.seekTo(1, 0)
+            org.robolectric.Shadows.shadowOf(player.applicationLooper).idle()
+            assertEquals(1, player.currentMediaItemIndex)
+            assertEquals(1, playback.index)
+            assertNull(playback.videoKey)
+        } finally { playback.unbind(); player.release() }
+    }
+
     @Test fun tvArrowsNavigateUntilExpandedAndMediaKeysAlwaysWork() {
         assertNull(videoCommand(KeyEvent.KEYCODE_DPAD_RIGHT, false))
         assertNull(videoCommand(KeyEvent.KEYCODE_BACK, true))

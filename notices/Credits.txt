@@ -21,8 +21,6 @@ WhatsApp icon path from Simple Icons v13 (CC0-1.0), converted to an Android vect
 https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/whatsapp.svg
 WhatsApp is a trademark of WhatsApp LLC.
 
-Song facts use release metadata from Apple Music (iTunes Search, Indonesian
-storefront) and track metadata from LRCLIB. The text is original to Brekay.
-Track and source IDs are documented in res/raw/song_facts.json and README.md.
+Chart metadata from Apple Music and lyrics metadata from LRCLIB.
 https://music.apple.com/id/
 https://lrclib.net/

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -37,19 +36,23 @@ internal fun Modifier.swipeAcross(enabled: Boolean = true, slide: (Boolean) -> U
 }
 
 @Composable
-internal fun PlayerCover(song: Song, playback: Playback, library: Library, edge: Dp, art: PlayingArtwork) {
+internal fun PlayerCover(song: Song, playback: Playback, edge: Dp, art: PlayingArtwork,
+    video: CoverVideo?, videoBounds: Modifier, vinylMode: MutableState<Boolean>) {
     val palette = LocalPlayerColors.current
-    var flipped by rememberSaveable(song.key) { mutableStateOf(false) }
-    var vinyl by rememberSaveable { mutableStateOf(false) }
-    val flip = key(song.key) {
-        animateFloatAsState(if (flipped) 180f else 0f, tween(520), label = "Balik sampul")
+    var vinyl by vinylMode
+    val reveal = remember(song.key, video != null) { Animatable(0f) }
+    LaunchedEffect(reveal) { reveal.animateTo(1f, tween(300)) }
+    if (video != null) {
+        InlineVideo(video, videoBounds.then(if (video.full) Modifier else Modifier.graphicsLayer {
+            rotationY = -82f * (1f - reveal.value)
+            cameraDistance = 14 * density
+            alpha = reveal.value
+        }.clip(RoundedCornerShape(18.dp))))
+        return
     }
-    val front by remember(flip) { derivedStateOf { flip.value <= 90f } }
-    val reveal = remember(song.key) { Animatable(0f) }
-    LaunchedEffect(song.key) { reveal.animateTo(1f, tween(350)) }
     val spin = remember(song.key) { mutableFloatStateOf(0f) }
-    LaunchedEffect(song.key, vinyl, flipped, playback.playing, playback.loading) {
-        if (vinyl && !flipped && playback.playing && !playback.loading) {
+    LaunchedEffect(song.key, vinyl, playback.playing, playback.loading) {
+        if (vinyl && playback.playing && !playback.loading) {
             var last = withInfiniteAnimationFrameMillis { it }
             while (true) {
                 withInfiniteAnimationFrameMillis { now ->
@@ -60,45 +63,37 @@ internal fun PlayerCover(song: Song, playback: Playback, library: Library, edge:
         }
     }
     Box(Modifier.size(edge).swipeAcross { playback.skip(it, restart = false) }) {
+        val openVideo = if (song.isLocal) Modifier else Modifier
+            .semantics { contentDescription = "Balik sampul untuk video" }
+            .tvFocus().clickable(onClick = playback::showVideo)
         Box(Modifier.matchParentSize().graphicsLayer {
-            rotationY = flip.value
-            cameraDistance = 14 * density
             val scale = .93f + .07f * reveal.value
             scaleX = scale
             scaleY = scale
             alpha = reveal.value
-        }.semantics { contentDescription = if (flipped) "Kembali ke sampul" else "Balik sampul untuk info lagu" }
-            .tvFocus().clickable { flipped = !flipped }) {
-            if (front) {
-                if (vinyl) {
-                    Box(Modifier.matchParentSize().clip(CircleShape).background(Brush.sweepGradient(listOf(
-                        Black, Color(0xFF333333), Black, Color(0xFF202020), Black)))
-                        .border(1.dp, White.copy(.22f), CircleShape), Alignment.Center) {
-                        repeat(7) { groove ->
-                            Box(Modifier.fillMaxSize(.97f - groove * .022f).border(1.dp, White.copy(.07f), CircleShape))
-                        }
-                        PlayingCover(song, art, Modifier.fillMaxSize(.8f).graphicsLayer { rotationZ = spin.floatValue }
-                            .clip(CircleShape), true)
-                        Box(Modifier.fillMaxSize(.16f).clip(CircleShape).background(Black)
-                            .border(2.dp, palette.controls, CircleShape), Alignment.Center) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(palette.accent))
-                        }
+        }.then(openVideo)) {
+            if (vinyl) {
+                Box(Modifier.matchParentSize().clip(CircleShape).background(Brush.sweepGradient(listOf(
+                    Black, Color(0xFF333333), Black, Color(0xFF202020), Black)))
+                    .border(1.dp, White.copy(.22f), CircleShape), Alignment.Center) {
+                    repeat(7) { groove ->
+                        Box(Modifier.fillMaxSize(.97f - groove * .022f).border(1.dp, White.copy(.07f), CircleShape))
                     }
-                } else {
-                    PlayingCover(song, art, Modifier.matchParentSize().clip(RoundedCornerShape(23.dp)), true)
+                    PlayingCover(song, art, Modifier.fillMaxSize(.8f).graphicsLayer { rotationZ = spin.floatValue }
+                        .clip(CircleShape), true)
+                    Box(Modifier.fillMaxSize(.16f).clip(CircleShape).background(Black)
+                        .border(2.dp, palette.controls, CircleShape), Alignment.Center) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(palette.accent))
+                    }
                 }
             } else {
-                key(song.key) {
-                    FactFace(song, playback, library, edge, Modifier.matchParentSize().graphicsLayer { rotationY = 180f })
-                }
+                PlayingCover(song, art, Modifier.matchParentSize().clip(RoundedCornerShape(23.dp)), true)
             }
         }
-        if (!flipped) {
-            Row(Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(CircleShape).background(Black.copy(.78f))) {
-                ModeAction(R.drawable.ic_disc, if (vinyl) "Sampul persegi" else "Putar sampul",
-                    22, vinyl) { vinyl = !vinyl }
-                Action(R.drawable.ic_info, "Info lagu", 21) { flipped = true }
-            }
+        Row(Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(CircleShape).background(Black.copy(.78f))) {
+            ModeAction(R.drawable.ic_disc, if (vinyl) "Sampul persegi" else "Putar sampul",
+                22, vinyl) { vinyl = !vinyl }
+            if (!song.isLocal) Action(R.drawable.ic_video, "Putar video di sampul", 22, click = playback::showVideo)
         }
     }
 }

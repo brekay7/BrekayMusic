@@ -306,9 +306,9 @@ class ScreenTest {
         ui.runOnIdle { playback.bind(player) }
         try {
             ui.setContent { FullPlayer(playback, library, {}, {}) }
-            ui.onNodeWithContentDescription("Balik sampul untuk info lagu").performTouchInput { swipeLeft() }
+            ui.onNodeWithContentDescription("Balik sampul untuk video").performTouchInput { swipeLeft() }
             ui.runOnIdle { assertEquals(1, playback.index); playback.seek(12_000L) }
-            ui.onNodeWithContentDescription("Balik sampul untuk info lagu").performTouchInput { swipeRight() }
+            ui.onNodeWithContentDescription("Balik sampul untuk video").performTouchInput { swipeRight() }
             ui.runOnIdle {
                 assertEquals(0, playback.index)
                 playback.playRadio(mixes.first().songs.first())
@@ -384,7 +384,7 @@ class ScreenTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "w320dp-h640dp-xhdpi")
-    fun smallCoverScrollsToTheSourceAndResetsWhenTheSongChanges() {
+    fun smallCoverKeepsVideoWhenSkippingAndRestoresDiscOnReturn() {
         val ctx = ApplicationProvider.getApplicationContext<BrekayApp>()
         val playback = Playback()
         val library = Library(ctx)
@@ -395,22 +395,37 @@ class ScreenTest {
             }
         }
         try {
-            ui.setContent { FullPlayer(playback, library, {}, {}) }
+            ui.setContent { FullPlayer(playback, library, {}, {}, loadVideo = { emptyList() }) }
             ui.onNodeWithContentDescription("Putar sampul").performClick()
-            ui.onNodeWithContentDescription("Balik sampul untuk info lagu").performClick()
-            ui.waitUntil(5000) { ui.onAllNodesWithText("Singel").fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("Singel").performScrollTo().assertIsDisplayed().performClick()
-            ui.runOnIdle {
-                val intent = org.robolectric.Shadows.shadowOf(ui.activity as android.app.Activity).nextStartedActivity
-                assertEquals("https://music.apple.com/id/song/1456264904", intent.dataString)
-                player.seekTo(1, 0)
-            }
-            ui.onNodeWithText("22 Maret", substring = true).assertDoesNotExist()
             ui.onNodeWithContentDescription("Sampul persegi").assertIsDisplayed()
-            ui.onNodeWithContentDescription("Info lagu").performClick()
-            ui.waitUntil(5000) { ui.onAllNodesWithText("5 Juli 2024", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("Membangun & Menghancurkan", substring = true).assertIsDisplayed()
-            capture("FaktaKecil")
+            ui.onNodeWithContentDescription("Balik sampul untuk video").performClick()
+            ui.waitUntil(12000) { ui.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("FAKTA LAGU").assertDoesNotExist()
+            ui.onNodeWithText("Video belum bisa diputar").assertIsDisplayed()
+            ui.onNodeWithText("Evaluasi").assertIsDisplayed()
+            ui.onNodeWithText("Sampul").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Berikutnya").assertIsDisplayed()
+            ui.runOnIdle {
+                assertFalse(player.playWhenReady)
+                assertEquals(playback.song?.key, playback.videoKey)
+            }
+            ui.onNodeWithContentDescription("Berikutnya").performClick()
+            ui.waitUntil(12000) { ui.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Nina").assertIsDisplayed()
+            ui.runOnIdle {
+                assertEquals(1, playback.index)
+                assertEquals(playback.song?.key, playback.videoKey)
+                assertFalse(player.playWhenReady)
+            }
+            ui.onNodeWithText("Sampul").performClick()
+            ui.runOnIdle { assertNull(playback.videoKey) }
+            ui.onNodeWithContentDescription("Sampul persegi").assertIsDisplayed()
+            ui.onNodeWithText("Video").performClick()
+            ui.waitUntil(12000) { ui.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Nina").assertIsDisplayed()
+            ui.onNodeWithText("Sampul").performClick()
+            ui.onNodeWithContentDescription("Putar video di sampul").assertIsDisplayed()
+            ui.runOnIdle { assertNull(playback.videoKey) }
         } finally {
             ui.runOnIdle { playback.unbind(); player.release() }
         }
@@ -701,12 +716,8 @@ class ScreenTest {
             }
             capture("Artis")
             ui.onNodeWithContentDescription("Kembali dari artis").performClick()
-            ui.onNodeWithContentDescription("Info lagu").performClick()
-            ui.onNodeWithText("FAKTA LAGU").assertIsDisplayed()
-            ui.waitUntil(5000) { ui.onAllNodesWithText("22 Maret 2019", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("Menari Dengan Bayangan", substring = true).assertIsDisplayed()
-            capture("Info")
-            ui.onNodeWithContentDescription("Kembali ke sampul").performClick()
+            ui.onNodeWithContentDescription("Info lagu").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Putar video di sampul").assertIsDisplayed()
             ui.onNodeWithContentDescription("Putar sampul").performClick()
             ui.onNodeWithContentDescription("Sampul persegi").assertIsDisplayed()
             capture("Vinyl")

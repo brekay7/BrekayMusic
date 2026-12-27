@@ -10,7 +10,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -21,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,10 +62,30 @@ private fun ImmersiveVideo(enabled: Boolean, tv: Boolean) {
     }
 }
 
-// Lives inside FullPlayer/TvPlayer. Resizing reuses the texture, decoder and playback clock.
+internal class CoverVideo(
+    val session: VideoSession,
+    val full: Boolean,
+    val fullscreen: () -> Unit,
+    val leave: (resume: Boolean) -> Unit,
+    val retry: () -> Unit,
+    val pause: () -> Unit
+) {
+    fun toggle() {
+        if (session.error) retry() else session.transport(!session.requested)
+    }
+}
+
+internal fun Playback.skipFromPlayer(video: CoverVideo?, next: Boolean) {
+    if (video != null && (queue.size == 1 || !next && video.session.position > 3000)) {
+        video.session.seek(0)
+    } else skip(next)
+}
+
+// The player owns the session even when its cover changes size or the list scrolls.
 @Composable
-internal fun InlineVideo(song: Song, playback: Playback, library: Library, onArtist: (Song) -> Unit,
-    collapse: () -> Unit, load: ((Song) -> List<VideoVariant>)? = null) {
+internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library,
+    load: ((Song) -> List<VideoVariant>)? = null): CoverVideo? {
+    if (song.isLocal || playback.videoKey != song.key) return null
     val app = LocalContext.current.applicationContext as BrekayApp
     val tv = LocalTv.current
     val owner = LocalLifecycleOwner.current
@@ -130,47 +150,16 @@ internal fun InlineVideo(song: Song, playback: Playback, library: Library, onArt
             }
         }
     }
-    Column(Modifier.fillMaxSize().then(if (full) Modifier.background(Color.Black) else
-        Modifier.safeDrawingPadding().padding(horizontal = if (tv) 42.dp else 0.dp)),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!full) {
-            Row(Modifier.widthIn(max = 880.dp).fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Action(R.drawable.ic_expand_more, "Tutup pemutar", 30) { leave(false); collapse() }
-                Label(if (song.podcast) "PODCAST" else "VIDEO MUSIK", 12, Bold, modifier = Modifier.weight(1f),
-                    center = true, spacing = 1.5)
-                LikeAction(song, library, LocalPlayerColors.current.accent)
-            }
-        }
-        val frame = when {
-            full -> Modifier.fillMaxSize()
-            tv -> Modifier.weight(1f).aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))
-            else -> Modifier.widthIn(max = 720.dp).fillMaxWidth().heightIn(max = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * .60f)
-        }
-        BoxWithConstraints(frame, contentAlignment = Alignment.TopCenter) {
-            val bounds = if (full || tv) Modifier.fillMaxSize()
-                else Modifier.fillMaxWidth().height((maxWidth * 9 / 16).coerceAtMost(maxHeight))
-            key(state) {
-                VideoSurface(state, bounds, full, { full = !full }, { leave(true) }, { attempt++ })
-            }
-        }
-        if (!full) {
-            Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = if (tv) 6.dp else 18.dp)) {
-                Label(song.title, if (tv) 20 else 22, Heavy, lines = if (tv) 1 else 3)
-                val open = { save(); state.transport(false); onArtist(song) }
-                if (song.podcast) ChannelLink(song, open) else ArtistLink(song, 16, { open() })
-                if (!tv && playback.index < playback.queue.lastIndex) {
-                    Spacer(Modifier.height(16.dp))
-                    Label("Berikutnya", 18, Heavy)
-                    playback.queue.drop(playback.index + 1).take(5).forEachIndexed { i, next ->
-                        SongRow(next, false, { playback.watch(playback.queue, playback.index + i + 1) }) {
-                            Glyph(R.drawable.ic_video, "Tonton ${next.title}", 22, Accent)
-                        }
-                    }
-                }
-            }
-        }
+    return CoverVideo(state, full, { full = !full }, ::leave, { attempt++ }) {
+        save()
+        state.transport(false)
+    }
+}
+
+@Composable
+internal fun InlineVideo(video: CoverVideo, modifier: Modifier) {
+    key(video.session) {
+        VideoSurface(video.session, modifier, video.full, video.fullscreen, { video.leave(true) }, video.retry)
     }
 }
 
@@ -190,13 +179,14 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
             visible = false
         }
     }
+    var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(state.error, full, controls) {
-        if (tv) {
+        if (tv && (full || hasFocus || visible)) {
             withFrameNanos { }
             focus.requestFocus()
         }
     }
-    Box(modifier.background(Color.Black).onPreviewKeyEvent { event ->
+    Box(modifier.background(Color.Black).onFocusChanged { hasFocus = it.hasFocus }.onPreviewKeyEvent { event ->
         val key = event.nativeKeyEvent
         val down = key.action == KeyEvent.ACTION_DOWN
         val code = key.keyCode
@@ -220,7 +210,10 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
                     isOpaque = true
                     state.player.setVideoTextureView(this)
                 }
-            }, modifier = Modifier.aspectRatio(state.aspect), update = { it.keepScreenOn = state.playing })
+            }, modifier = Modifier.aspectRatio(state.aspect), onRelease = {
+                it.keepScreenOn = false
+                state.detach(it)
+            }, update = { it.keepScreenOn = state.playing })
             Box(Modifier.matchParentSize().pointerInput(state) {
                 detectTapGestures(onTap = { if (visible) visible = false else reveal() },
                     onDoubleTap = { point ->
@@ -231,7 +224,7 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
         }
         if (state.error) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Label("Video belum bisa diputar", 16, Heavy)
+                Label("Video belum bisa diputar", 15, Heavy)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.focusRequester(focus), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvButton("Coba lagi", click = retry)

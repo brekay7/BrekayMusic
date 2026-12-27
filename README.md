@@ -4,22 +4,22 @@
 
 Pemutar musik dan podcast berbahasa Indonesia untuk **Android 8.0+**, **Android TV**, dan **Google TV**. Susun playlist pribadi, temukan Daily Mix baru setiap hari, lalu pilih untuk mendengarkan audio atau menonton video.
 
-**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.15.0](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
+**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.15.1](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
 
 ![Tampilan Brekay Music di HP dan Android TV](docs/preview.jpg)
 
 ## Pilih APK untuk perangkatmu
 
-| Perangkat | Unduh versi 0.15.0 | Navigasi |
+| Perangkat | Unduh versi 0.15.1 | Navigasi |
 | --- | --- | --- |
-| HP dan tablet Android | [Brekay-Music-HP-0.15.0.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-HP-0.15.0.apk) | Sentuh dan geser |
-| Android TV dan Google TV | [Brekay-Music-TV-0.15.0.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-TV-0.15.0.apk) | Tombol arah, OK, Kembali, dan tombol media |
+| HP dan tablet Android | [Brekay-Music-HP-0.15.1.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-HP-0.15.1.apk) | Sentuh dan geser |
+| Android TV dan Google TV | [Brekay-Music-TV-0.15.1.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-TV-0.15.1.apk) | Tombol arah, OK, Kembali, dan tombol media |
 
 Unduh satu APK sesuai perangkat. Untuk TV, salin berkas melalui USB atau transfer file. Buka APK melalui pengelola berkas, lalu pilih **Instal**. Jika Android meminta izin memasang aplikasi, berikan hanya kepada pengelola berkas yang digunakan dan cabut lagi setelah instalasi.
 
-**Sudah memakai 0.14.0?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
+**Sudah memakai 0.15.0?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
 
-Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay7/BrekayMusic/releases) saat aplikasi dibuka atau kembali aktif, paling sering sekali dalam 24 jam. Jika tersedia versi baru, aplikasi menawarkan APK sesuai perangkat. Android tetap meminta konfirmasi pemasangan. Pemeriksaan otomatis bisa dimatikan di **Pengaturan**.
+Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay7/BrekayMusic/releases) saat aplikasi dibuka atau kembali aktif, paling sering sekali dalam 24 jam. Jika tersedia versi baru, aplikasi menawarkan APK sesuai perangkat. Android tetap meminta konfirmasi pemasangan. Di **Pengaturan → Pembaruan otomatis**, lihat versi yang terpasang, aktifkan atau matikan pemeriksaan otomatis, atau pilih **Periksa sekarang**. Saat pembaruan tersedia, pilih **Lihat pembaruan** untuk memeriksa nomor versi dan ukuran unduhan. Aplikasi menampilkan progres lalu memverifikasi APK sebelum membuka pemasang Android.
 
 ## Jelajahi Brekay
 
@@ -27,11 +27,11 @@ Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay
 - **Cari** menemukan lagu, artis, playlist publik, dan episode podcast. Saat kolom pencarian kosong, gunakan filter Harian, Populer, atau Suasana untuk menjelajahi mix. Buka nama artis di pemutar untuk melihat lagu lainnya.
 - **Podcast** menampilkan episode YouTube Indonesia. Pilih **Lagi ramai**, Komedi, Horor, Isu terkini, Bisnis, Olahraga, Teknologi, atau Kesehatan. Brekay mengurutkan hasil pencarian berdasarkan jumlah penayangan dan usia unggahan. Ini perkiraan popularitas yang dihitung aplikasi. Pilih **Tonton** untuk video atau **Dengarkan** untuk audio. Tekan nama kanal di pemutar untuk membuka video lainnya dari kanal yang sama.
 - **Koleksi** menyimpan playlist buatanmu, favorit, dan unduhan. **Unduh semua** mengambil isi playlist saat itu. Perubahan Daily Mix berikutnya tidak memicu unduhan otomatis.
-- **Pemutar** menyediakan lirik tersinkron jika tersedia, fakta lagu, antrean yang bisa disusun ulang, dan rekomendasi lagu serupa. Di Pengaturan tersedia equalizer enam pita, kualitas audio hingga Very High, gapless, durasi fade, serta opsi melewati bagian hening.
+- **Pemutar** menyediakan video di area sampul, lirik tersinkron jika tersedia, antrean yang bisa disusun ulang, dan rekomendasi lagu serupa. Di Pengaturan tersedia equalizer enam pita, kualitas audio hingga Very High, gapless, durasi fade, serta opsi melewati bagian hening.
 
 ### Kontrol video
 
-Pilih **Video** di pemutar lagu atau **Tonton** pada episode podcast. Gambar muncul langsung di pemutar. Ketuk video untuk menampilkan kontrol. Brekay menunggu gambar pertama sebelum membuka suara dan mencoba format lain jika pemutaran gagal. Bila tidak ada klip musik yang cocok, unggahan asli bisa berisi sampul statis.
+Mulai versi 0.15.1, ketuk sampul lagu atau ikon **Video** untuk memutar klip di tempat sampul. Pilih **Sampul** untuk kembali. Di TV, sorot sampul lalu tekan **OK**. Pilih **Tonton** pada episode podcast untuk menampilkan video di area yang sama. Judul, artis atau kanal, dan antrean tetap tersedia. Video tidak ditawarkan untuk berkas audio lokal. Ketuk video untuk menampilkan kontrol. Brekay menunggu gambar pertama sebelum membuka suara dan mencoba format lain jika pemutaran gagal. Bila tidak ada klip musik yang cocok, unggahan asli bisa berisi sampul statis.
 
 | Tindakan | HP | TV |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Brekay tidak memerlukan login. **Bagikan statistik aktivitas** di Pengaturan akt
 
 Riwayat, favorit, playlist, dan unduhan tersimpan di perangkat masing-masing tanpa sinkronisasi antarperangkat. Permintaan pencarian, media, gambar, lirik, dan pemeriksaan versi dapat mengirimkan alamat IP serta data permintaan kepada penyedia terkait.
 
-Aplikasi memakai YouTube dan YouTube Music untuk media, Apple Music untuk tangga lagu dan metadata, serta LRCLIB dan lyrics.ovh untuk lirik. Fakta lagu beserta ID referensi tersedia di [song_facts.json](app/src/main/res/raw/song_facts.json). Akses dapat berubah sesuai wilayah, jaringan, ketentuan layanan, dan izin pemilik konten. Gunakan unduhan hanya untuk konten yang boleh kamu simpan. Lihat [Ketentuan YouTube](https://www.youtube.com/t/terms).
+Aplikasi memakai YouTube dan YouTube Music untuk media, Apple Music untuk tangga lagu dan metadata, serta LRCLIB dan lyrics.ovh untuk lirik. Akses dapat berubah sesuai wilayah, jaringan, ketentuan layanan, dan izin pemilik konten. Gunakan unduhan hanya untuk konten yang boleh kamu simpan. Lihat [Ketentuan YouTube](https://www.youtube.com/t/terms).
 
 ## Membangun dan menguji
 

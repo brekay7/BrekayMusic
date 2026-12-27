@@ -1,26 +1,20 @@
-# Brekay Music 0.15.0
+# Brekay Music 0.15.1
 
 | Perangkat | Unduhan |
 | --- | --- |
-| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-HP-0.15.0.apk) |
-| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.0/Brekay-Music-TV-0.15.0.apk) |
+| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-HP-0.15.1.apk) |
+| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-TV-0.15.1.apk) |
 
-### Video di pemutar utama
+### Video langsung di sampul
 
-- Pilih **Video** pada lagu atau **Tonton** pada podcast. Suara video menunggu gambar pertama. Pemutar mencoba format lain jika pemutaran gagal.
-- Ketuk gambar untuk mengakses kontrol putar, kecepatan, kualitas, dan layar penuh. Ketuk dua kali sisi kiri atau kanan untuk mundur atau maju 10 detik.
-- Pilih **Audio** untuk melanjutkan dari posisi video. Tekan nama kanal podcast untuk melihat episode lain.
+- Ketuk sampul atau ikon **Video** untuk menonton klip di tempat sampul lagu. Di Android TV, sorot sampul dan tekan **OK**. Video menggantikan tampilan fakta lagu.
+- Judul, nama artis, dan antrean tetap terlihat. Pilih **Sampul** untuk kembali atau tekan ikon layar penuh untuk memperbesar video.
+- Podcast memakai area video yang sama. Tekan nama kanal untuk melihat episode lainnya.
 
-### Jelajahi musik dan podcast
+### Pembaruan lebih jelas
 
-- **Ganti lagu** hanya memperbarui rekomendasi musik. Mix dan tangga lagu tetap di tempatnya.
-- **Jawa Viral** berisi 50 lagu. Brekay memperkirakan popularitas dari jumlah penayangan dan usia unggahan YouTube selama 30 hari terakhir. Lagu kurasi melengkapi hasil yang terbatas atau saat perangkat offline.
-- Beranda punya pintasan mix populer. Pencarian menampilkan filter mix dan pratinjau episode. Podcast punya pilihan **Tonton** dan **Dengarkan** yang terpisah.
+Buka **Pengaturan → Pembaruan otomatis** untuk melihat versi dan memeriksa pembaruan. Tombol baru menampilkan progres unduhan dan status verifikasi APK. Sebelum mengunduh, periksa ukuran berkas serta versi yang akan dipasang.
 
-### Privasi dan pemasangan
+Pengguna versi 0.15.0 bisa memilih **Periksa sekarang** atau memasang APK di atas versi sebelumnya tanpa menghapus aplikasi. Pilih satu APK sesuai perangkat. Android tetap meminta konfirmasi pemasangan.
 
-**Bagikan statistik aktivitas** kini aktif secara bawaan. Tanpa login, aplikasi mengirim ID acak, jenis perangkat, dan versi saat aktif. Tidak ada nama atau riwayat putar yang dikirim ke layanan statistik. Untuk menonaktifkannya, pilih **Matikan** pada pemberitahuan pertama atau buka **Pengaturan → Bagikan statistik aktivitas**. Periksa kembali pilihan ini setelah memperbarui dari 0.14.0.
-
-Pasang APK yang sesuai di atas versi lama atau buka **Pengaturan → Periksa sekarang**. Memerlukan Android 8.0 atau lebih baru. Ketersediaan klip dan resolusi bergantung pada sumber, perangkat, serta izin pemutaran.
-
-[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.15.0/README.md)
+[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.15.1/README.md)

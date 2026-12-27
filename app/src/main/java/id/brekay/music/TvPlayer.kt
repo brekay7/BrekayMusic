@@ -24,6 +24,7 @@ private enum class Panel { PLAY, LYRICS, QUEUE, SIMILAR }
 
 @Composable
 internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Unit, artist: (Song) -> Unit,
+    loadVideo: ((Song) -> List<VideoVariant>)? = null,
     lookup: suspend (Song, Long) -> Lyrics? = LyricsCatalog::fetch) {
     val playback = actions.playback
     val library = actions.library
@@ -31,48 +32,49 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
     val palette = animatedCoverColors(art.colors)
     var panel by rememberSaveable { mutableStateOf(Panel.PLAY) }
     var adding by remember(song.key) { mutableStateOf(false) }
-    if (playback.videoKey == song.key && !song.isLocal) {
-        CompositionLocalProvider(LocalPlayerColors provides palette) {
-            Box(Modifier.fillMaxSize().coverBackground(palette)) {
-                key(song.key) { InlineVideo(song, playback, library, artist, back) }
-            }
-        }
-        return
-    }
+    val vinyl = rememberSaveable { mutableStateOf(false) }
+    val video = rememberCoverVideo(song, playback, library, loadVideo)
+    val full = video?.full == true
     if (adding) PlaylistPicker(song, library.shelf) { adding = false }
     val close = { panel = Panel.PLAY }
-    BackHandler(panel != Panel.PLAY, onBack = close)
+    BackHandler(!full && panel != Panel.PLAY, onBack = close)
     val focus = remember { FocusRequester() }
     CompositionLocalProvider(LocalPlayerColors provides palette) {
-        BoxWithConstraints(Modifier.fillMaxSize().coverBackground(palette).safeDrawingPadding()
-            .padding(horizontal = 44.dp, vertical = 22.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().coverBackground(palette)
+            .then(if (full) Modifier else Modifier.safeDrawingPadding().padding(horizontal = 44.dp, vertical = 22.dp))) {
             val input = androidx.compose.ui.platform.LocalInputModeManager.current
-            LaunchedEffect(panel, song.key.takeIf { panel == Panel.LYRICS }) {
+            LaunchedEffect(panel, video != null, full, song.key.takeIf { panel == Panel.LYRICS }) {
+                if (full || video != null && panel == Panel.PLAY) return@LaunchedEffect
                 input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
                 withFrameNanos { }
                 focus.requestFocus()
             }
             val details = panel != Panel.PLAY
-            val side = minOf(maxWidth * .395f, maxHeight - if (details) 168.dp else 78.dp, 404.dp)
-                .coerceAtLeast(155.dp)
+            val side = when {
+                full -> maxWidth
+                video != null -> maxWidth * .53f
+                else -> minOf(maxWidth * .395f, maxHeight - if (details) 168.dp else 78.dp, 404.dp)
+                    .coerceAtLeast(155.dp)
+            }
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 Column(Modifier.width(side), horizontalAlignment = Alignment.CenterHorizontally) {
-                    PlayerCover(song, playback, library, side, art)
-                    if (details) {
+                    val bounds = if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    PlayerCover(song, playback, side, art, video, bounds, vinyl)
+                    if (details && !full) {
                         Spacer(Modifier.height(12.dp))
                         Label(song.title, 19, Heavy)
                         Label(song.artist.artistName(), 14, Bold, Grey)
-                        TvSeek(playback)
+                        if (video == null) TvSeek(playback)
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Action(R.drawable.ic_skip_previous, "Sebelumnya", 31) { playback.skip(false) }
-                            PlayToggle(playback, false)
-                            Action(R.drawable.ic_skip_next, "Berikutnya", 31) { playback.skip(true) }
+                            Action(R.drawable.ic_skip_previous, "Sebelumnya", 31) { playback.skipFromPlayer(video, false) }
+                            PlayToggle(playback, false, video = video)
+                            Action(R.drawable.ic_skip_next, "Berikutnya", 31) { playback.skipFromPlayer(video, true) }
                         }
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight()
+                if (!full) Box(Modifier.weight(1f).fillMaxHeight()
                     .then(if (details) Modifier.focusRequester(focus) else Modifier),
                     contentAlignment = Alignment.CenterStart) {
                     when (panel) {
@@ -81,33 +83,42 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
                         Panel.SIMILAR -> TvSimilar(song, actions, close)
                         Panel.PLAY -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Action(R.drawable.ic_arrow_back, "Tutup pemutar", 27, click = back)
-                                Label("SEDANG DIPUTAR", 12, Heavy, palette.accent, Modifier.weight(1f), spacing = 1.8)
+                                Action(R.drawable.ic_arrow_back, "Tutup pemutar", 27) { video?.leave?.invoke(false); back() }
+                                Label(if (song.podcast) "PODCAST" else "SEDANG DIPUTAR", 12, Heavy, palette.accent, Modifier.weight(1f), spacing = 1.8)
                                 Action(R.drawable.ic_playlist_add, "Tambahkan ke playlist", 26) { adding = true }
                                 LikeAction(song, library, palette.accent)
                             }
                             Spacer(Modifier.height(14.dp))
                             Label(song.title, 32, Heavy, lines = 2, spacing = -1.15)
-                            ArtistLink(song, 18, artist, palette.lyric)
-                            if (playback.error) Label("Audio belum bisa dimuat. Pilih Coba lagi atau lagu lain.",
+                            val openArtist = { video?.pause?.invoke(); artist(song) }
+                            if (song.podcast) ChannelLink(song, openArtist)
+                            else ArtistLink(song, 18, { openArtist() }, palette.lyric)
+                            if (video == null && playback.error) Label("Audio belum bisa dimuat. Pilih Coba lagi atau lagu lain.",
                                 14, Bold, palette.accent, lines = 2)
                             Spacer(Modifier.height(16.dp))
-                            TvSeek(playback)
+                            if (video == null) TvSeek(playback)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
                                 ModeAction(R.drawable.ic_shuffle, "Acak", 25, playback.shuffled, playback::shuffle)
-                                Action(R.drawable.ic_skip_previous, "Sebelumnya", 38) { playback.skip(false) }
-                                Box(Modifier.focusRequester(focus)) { PlayToggle(playback, true) }
-                                Action(R.drawable.ic_skip_next, "Berikutnya", 38) { playback.skip(true) }
+                                Action(R.drawable.ic_skip_previous, "Sebelumnya", 38) { playback.skipFromPlayer(video, false) }
+                                Box(Modifier.focusRequester(focus)) { PlayToggle(playback, true, video = video) }
+                                Action(R.drawable.ic_skip_next, "Berikutnya", 38) { playback.skipFromPlayer(video, true) }
                                 ModeAction(if (playback.repeat == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
                                     "Ulang", 25, playback.repeat != Player.REPEAT_MODE_OFF, playback::cycleRepeat)
                             }
                             Spacer(Modifier.height(22.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                TvButton("Lirik", R.drawable.ic_lyrics) { panel = Panel.LYRICS }
-                                if (!song.isLocal) TvButton("Video", R.drawable.ic_video) { playback.showVideo() }
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!song.podcast) TvButton("Lirik", R.drawable.ic_lyrics) {
+                                    if (video != null) video.leave(video.session.requested && !video.session.error)
+                                    panel = Panel.LYRICS
+                                }
+                                if (!song.isLocal) TvButton(if (video == null) "Video" else "Sampul",
+                                    if (video == null) R.drawable.ic_video else R.drawable.ic_disc) {
+                                    if (video == null) playback.showVideo() else video.leave(video.session.requested && !video.session.error)
+                                }
                                 TvButton("Antrean", R.drawable.ic_queue_music) { panel = Panel.QUEUE }
-                                TvButton("Lagu serupa") { panel = Panel.SIMILAR }
+                                if (!song.podcast) TvButton("Lagu serupa") { panel = Panel.SIMILAR }
                             }
                             Row(Modifier.heightIn(min = 52.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 if (song.isLocal) Label(song.qualityLabel(), 13, Bold, palette.accent)
