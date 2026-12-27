@@ -1,0 +1,34 @@
+name: Attach verified APKs to the Brekay Music draft
+on:
+  push:
+    branches: [packages/v0.15.0]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify packages and attach missing files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS-0.15.0.txt
+          id=499412155
+          release=$(gh api "repos/brekay7/BrekayMusic/releases/$id")
+          jq -e '.draft and .tag_name=="v0.15.0"' <<<"$release"
+          for name in Brekay-Music-HP-0.15.0.apk Brekay-Music-TV-0.15.0.apk SHA256SUMS-0.15.0.txt; do
+            if [[ "$name" != *HP* && ! -f Brekay-Music-TV-0.15.0.apk ]]; then continue; fi
+            sha=$(sha256sum "$name" | cut -d' ' -f1)
+            existing=$(jq -r --arg n "$name" '.assets[]|select(.name==$n)|.digest' <<<"$release")
+            if [[ -z "$existing" ]]; then
+              gh release upload v0.15.0 "$name"
+              existing=$(gh api "repos/brekay7/BrekayMusic/releases/$id" | jq -r --arg n "$name" '.assets[]|select(.name==$n)|.digest')
+            fi
+            test "$existing" = "sha256:$sha"
+          done
