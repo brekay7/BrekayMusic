@@ -1,20 +1,23 @@
-# Brekay Music 0.15.1
+# Brekay Music 0.15.2
 
 | Perangkat | Unduhan |
 | --- | --- |
-| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-HP-0.15.1.apk) |
-| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-TV-0.15.1.apk) |
+| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.2/Brekay-Music-HP-0.15.2.apk) |
+| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.2/Brekay-Music-TV-0.15.2.apk) |
 
-### Video langsung di sampul
+### Picture-in-Picture dan audio latar belakang
 
-- Ketuk sampul atau ikon **Video** untuk menonton klip di tempat sampul lagu. Di Android TV, sorot sampul dan tekan **OK**. Video menggantikan tampilan fakta lagu.
-- Judul, nama artis, dan antrean tetap terlihat. Pilih **Sampul** untuk kembali atau tekan ikon layar penuh untuk memperbesar video.
-- Podcast memakai area video yang sama. Tekan nama kanal untuk melihat episode lainnya.
+- Saat beralih dari audio ke video, lagu atau podcast tetap diputar sambil menunggu gambar siap. Video mengikuti posisi audio terbaru.
+- Tekan **Home** saat video berjalan untuk membuka jendela **Picture-in-Picture**. Kamu bisa menjeda, melanjutkan, dan kembali ke aplikasi dari jendela itu.
+- Saat layar dikunci atau perangkat tidak mengizinkan PiP, pemutaran berlanjut sebagai audio. Jika kamu sudah menekan jeda, Brekay tetap menjeda pemutaran.
+- Kamu bisa mengendalikan audio dari kontrol media Android. Menyapu aplikasi dari daftar terbaru mempertahankan sesi yang aktif.
 
-### Pembaruan lebih jelas
+### Pemutar lebih sederhana
 
-Buka **Pengaturan → Pembaruan otomatis** untuk melihat versi dan memeriksa pembaruan. Tombol baru menampilkan progres unduhan dan status verifikasi APK. Sebelum mengunduh, periksa ukuran berkas serta versi yang akan dipasang.
+- Tekan **CC** untuk menampilkan atau menyembunyikan takarir. Brekay memprioritaskan bahasa Indonesia dan mendukung takarir otomatis jika tersedia di video sumber.
+- Kualitas, kecepatan, dan bahasa takarir kini ada di ikon roda gigi. Tekan ikon headphone untuk kembali ke audio.
+- Ketuk dua kali sisi kiri atau kanan video untuk mundur atau maju 10 detik.
 
-Pengguna versi 0.15.0 bisa memilih **Periksa sekarang** atau memasang APK di atas versi sebelumnya tanpa menghapus aplikasi. Pilih satu APK sesuai perangkat. Android tetap meminta konfirmasi pemasangan.
+Buka **Pengaturan → Pembaruan otomatis → Periksa sekarang** atau pasang APK sesuai perangkat di atas versi sebelumnya. Android akan meminta konfirmasi pemasangan.
 
-[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.15.1/README.md)
+[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.15.2/README.md)

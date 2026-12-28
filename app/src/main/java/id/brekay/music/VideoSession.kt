@@ -15,7 +15,8 @@ internal val videoRates = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 internal class VideoSession(
     val player: ExoPlayer,
     private val data: DataSource.Factory,
-    start: Long
+    start: Long,
+    private val audio: Playback? = null
 ) : Player.Listener {
     var choices by mutableStateOf(emptyList<VideoVariant>())
         private set
@@ -23,6 +24,7 @@ internal class VideoSession(
         private set
     var position by mutableLongStateOf(start)
         private set
+    val audioDuration = audio?.duration ?: 0L
     var duration by mutableLongStateOf(0L)
         private set
     var frame by mutableStateOf(false)
@@ -42,6 +44,24 @@ internal class VideoSession(
     private val failed = mutableSetOf<VideoVariant>()
     private var count = 0
     private var released = false
+    private val key = audio?.videoKey
+    private var corrected = false
+    val followingAudio get() = audio?.continuingAudio == true && audio.videoKey == key
+    private fun audioTime() = audio?.videoStart(key)
+    val pipReady get() = frame && requested && !followingAudio && !error && !released
+    val resumeAudio get() = requested && (!error || followingAudio)
+
+    fun returnToAudio(resume: Boolean = resumeAudio) {
+        if (released || audio == null || key == null || audio.videoKey != key || audio.song?.key != key) return
+        tick()
+        if (!followingAudio) {
+            transport(false)
+            if (frame) audio.seek(position)
+            // Give up focus before resuming the background player.
+            player.stop()
+        }
+        audio.stopVideo(resume)
+    }
 
     init { player.addListener(this) }
 
@@ -57,10 +77,13 @@ internal class VideoSession(
         buffering = true
         error = false
         selected = variant
+        corrected = false
+        audioTime()?.let { position = it }
         player.volume = 0f
         player.setMediaSource(variant.mediaSource(data), position)
         player.prepare()
-        player.playWhenReady = requested
+        // A paused, muted ExoPlayer can render its first frame without stealing audio focus.
+        player.playWhenReady = requested && !followingAudio
     }
 
     fun unavailable() {
@@ -90,7 +113,29 @@ internal class VideoSession(
         if (released || error || selected == null) return
         frame = true
         count = 0
+        if (!followingAudio) player.volume = 1f else tryHandoff()
+    }
+
+    private fun tryHandoff() {
+        if (!frame || !requested || !followingAudio || player.playbackState != Player.STATE_READY) return
+        if (!player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) ||
+            !player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) return
+        val at = audioTime() ?: return
+        if (player.duration > 0 && at >= player.duration) {
+            unavailable()
+            return
+        }
+        // One bounded correction for time spent fetching and buffering the clip.
+        if (!corrected && kotlin.math.abs(at - player.currentPosition) > 250) {
+            corrected = true
+            position = at
+            frame = false
+            player.seekTo(at)
+            return
+        }
+        if (audio?.handOverAudio(key) != true) return
         player.volume = 1f
+        player.play()
     }
 
     override fun onPlayerError(error: PlaybackException) = unavailable()
@@ -103,9 +148,15 @@ internal class VideoSession(
             unavailable()
             return
         }
+        if (followingAudio && player.playbackState == Player.STATE_ENDED) {
+            unavailable()
+            return
+        }
+        tryHandoff()
         if (player.playbackState == Player.STATE_ENDED) requested = false
-        if (events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED) && player.playbackState != Player.STATE_IDLE)
-            requested = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+        if (!followingAudio && events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED) &&
+            player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED)
+            requested = player.playWhenReady
         buffering = player.playbackState == Player.STATE_BUFFERING
         playing = player.isPlaying
         if (player.duration > 0) duration = player.duration
@@ -113,17 +164,27 @@ internal class VideoSession(
     }
 
     fun tick() {
-        if (!released && frame) position = player.currentPosition.coerceAtLeast(0L)
+        if (!released) position = audioTime() ?: if (frame) player.currentPosition.coerceAtLeast(0L) else position
     }
 
     fun seek(target: Long) {
         if (duration <= 0 || released) return
         position = target.coerceIn(0L, duration)
+        if (followingAudio) audio?.seek(position)
         player.seekTo(position)
     }
 
     fun transport(play: Boolean) {
+        if (released) return
         requested = play
+        if (followingAudio) {
+            if (play) return
+            position = audioTime() ?: position
+            if (audio?.handOverAudio(key) == true && selected != null && !error) {
+                player.seekTo(position)
+                player.volume = 1f
+            }
+        }
         if (play && player.playbackState == Player.STATE_ENDED) seek(0)
         player.playWhenReady = play && selected != null && !error
     }

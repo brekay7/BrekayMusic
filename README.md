@@ -4,20 +4,20 @@
 
 Pemutar musik dan podcast berbahasa Indonesia untuk **Android 8.0+**, **Android TV**, dan **Google TV**. Susun playlist pribadi, temukan Daily Mix baru setiap hari, lalu pilih untuk mendengarkan audio atau menonton video.
 
-**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.15.1](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
+**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.15.2](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
 
 ![Tampilan Brekay Music di HP dan Android TV](docs/preview.jpg)
 
 ## Pilih APK untuk perangkatmu
 
-| Perangkat | Unduh versi 0.15.1 | Navigasi |
+| Perangkat | Unduh versi 0.15.2 | Navigasi |
 | --- | --- | --- |
-| HP dan tablet Android | [Brekay-Music-HP-0.15.1.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-HP-0.15.1.apk) | Sentuh dan geser |
-| Android TV dan Google TV | [Brekay-Music-TV-0.15.1.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.1/Brekay-Music-TV-0.15.1.apk) | Tombol arah, OK, Kembali, dan tombol media |
+| HP dan tablet Android | [Brekay-Music-HP-0.15.2.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.2/Brekay-Music-HP-0.15.2.apk) | Sentuh dan geser |
+| Android TV dan Google TV | [Brekay-Music-TV-0.15.2.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.2/Brekay-Music-TV-0.15.2.apk) | Tombol arah, OK, Kembali, dan tombol media |
 
 Unduh satu APK sesuai perangkat. Untuk TV, salin berkas melalui USB atau transfer file. Buka APK melalui pengelola berkas, lalu pilih **Instal**. Jika Android meminta izin memasang aplikasi, berikan hanya kepada pengelola berkas yang digunakan dan cabut lagi setelah instalasi.
 
-**Sudah memakai 0.15.0?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
+**Sudah memakai 0.15.1?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
 
 Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay7/BrekayMusic/releases) saat aplikasi dibuka atau kembali aktif, paling sering sekali dalam 24 jam. Jika tersedia versi baru, aplikasi menawarkan APK sesuai perangkat. Android tetap meminta konfirmasi pemasangan. Di **Pengaturan → Pembaruan otomatis**, lihat versi yang terpasang, aktifkan atau matikan pemeriksaan otomatis, atau pilih **Periksa sekarang**. Saat pembaruan tersedia, pilih **Lihat pembaruan** untuk memeriksa nomor versi dan ukuran unduhan. Aplikasi menampilkan progres lalu memverifikasi APK sebelum membuka pemasang Android.
 
@@ -31,18 +31,27 @@ Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay
 
 ### Kontrol video
 
-Mulai versi 0.15.1, ketuk sampul lagu atau ikon **Video** untuk memutar klip di tempat sampul. Pilih **Sampul** untuk kembali. Di TV, sorot sampul lalu tekan **OK**. Pilih **Tonton** pada episode podcast untuk menampilkan video di area yang sama. Judul, artis atau kanal, dan antrean tetap tersedia. Video tidak ditawarkan untuk berkas audio lokal. Ketuk video untuk menampilkan kontrol. Brekay menunggu gambar pertama sebelum membuka suara dan mencoba format lain jika pemutaran gagal. Bila tidak ada klip musik yang cocok, unggahan asli bisa berisi sampul statis.
+Ketuk sampul lagu atau ikon **Video**. Di TV, sorot sampul dan tekan **OK**. Pilih **Tonton** untuk membuka video podcast. Jika audio sudah berjalan, Brekay terus memutarnya selama video dimuat. Ketika gambar siap, pemutar mengikuti posisi audio terbaru. Jika video gagal dimuat, audio yang sedang berjalan tetap bisa didengarkan. Klip musik dan versi audio kadang memiliki intro yang berbeda.
+
+Ketuk video untuk memunculkan kontrol. Tekan roda gigi **Setelan video** untuk memilih kualitas, kecepatan, atau bahasa takarir.
 
 | Tindakan | HP | TV |
 | --- | --- | --- |
-| Putar atau jeda | Tekan tombol tengah | Tombol media atau OK pada kontrol putar |
-| Mundur atau maju 10 detik | Ketuk dua kali sisi kiri atau kanan video, atau tekan **−10 dtk** atau **+10 dtk** | Pilih tombol waktu atau tekan ← atau → saat kontrol layar penuh tersembunyi |
-| Perlambat atau percepat | Tekan angka kecepatan, atau ketuk dua kali **−10 dtk** atau **+10 dtk** | Pilih angka kecepatan, atau tekan ↓ atau ↑ saat kontrol layar penuh tersembunyi |
-| Ganti kualitas | Tekan angka resolusi | Pilih angka resolusi, lalu tekan OK |
+| Putar atau jeda | Tekan tombol tengah | Gunakan tombol media atau OK pada kontrol putar |
+| Mundur atau maju 10 detik | Ketuk dua kali sisi kiri atau kanan video, atau tekan ikon panah 10 | Pilih ikon panah 10 atau tekan ← atau → saat kontrol layar penuh tersembunyi |
+| Perlambat atau percepat | Buka **Kecepatan video** atau ketuk dua kali ikon panah 10 | Buka **Kecepatan video** atau tekan ↓ atau ↑ saat kontrol layar penuh tersembunyi |
+| Ganti kualitas | Pilih **Kualitas video** | Pilih **Kualitas video**, lalu tekan OK pada resolusi yang diinginkan |
+| Tampilkan atau sembunyikan takarir | Ketuk **CC** | Sorot **CC** lalu tekan OK |
 | Perbesar atau perkecil | Tekan ikon layar penuh atau gunakan Kembali | Pilih ikon layar penuh atau gunakan Kembali |
-| Lanjutkan dengan suara saja | Tekan **Audio** | Pilih **Audio** |
+| Lanjutkan dengan suara saja | Tekan ikon headphone atau **Sampul** | Pilih ikon headphone atau **Sampul** |
 
-Pilihan kualitas mengikuti format yang tersedia hingga 1080p. Hemat data memprioritaskan 360p. Kecepatan dapat diatur dari 0,5× hingga 2×. Video dijeda saat aplikasi ditinggalkan.
+Brekay menampilkan takarir secara bawaan jika tersedia, termasuk takarir otomatis dari YouTube. Bahasa Indonesia diprioritaskan. Pilihan untuk mengaktifkan atau mematikan **CC** tersimpan di perangkat. Sebagian unggahan tidak menyediakan takarir. Kualitas mengikuti format yang tersedia hingga 1080p. Hemat data memprioritaskan 360p. Kecepatan video bisa diatur dari 0,5× hingga 2×. Berkas audio lokal tidak memiliki mode video.
+
+### Picture-in-Picture dan audio latar belakang
+
+Saat video musik atau podcast sudah berjalan, tekan **Home** atau usap ke layar utama. Android akan menampilkan video dalam jendela kecil jika perangkat mendukung **Picture-in-Picture (PiP)** dan izinnya aktif. Ketuk jendela untuk menjeda, melanjutkan, atau kembali ke aplikasi. Android mengatur posisi dan ukuran jendela. Dukungan pada TV bergantung pada perangkat dan jenis konten yang diizinkan sistem.
+
+Saat layar dikunci, video masih dimuat, atau PiP tidak diizinkan, Brekay melanjutkan audio dari posisi terakhir. Kontrol media Android tetap bisa dipakai. Jika kamu menekan jeda sebelumnya, audio tetap dijeda. Menyapu aplikasi dari daftar terbaru mempertahankan sesi audio yang aktif. **Paksa berhenti** dari pengaturan Android menghentikan pemutaran.
 
 Di **Antrean** TV, sorot ikon pindah pada lagu, tekan **OK**, tentukan posisi dengan ↑ atau ↓, lalu tekan **OK** lagi. Tekan **Kembali** untuk membatalkan. Di equalizer, ↑ dan ↓ memilih frekuensi, sedangkan ← dan → mengubah level sebesar 1 dB.
 
@@ -52,6 +61,8 @@ Di **Antrean** TV, sorot ikon pindah pada lagu, tekan **OK**, tentukan posisi de
 | --- | --- |
 | Sampul kosong atau satu lagu gagal diputar | Pilih **Coba lagi**. Jika rekaman tidak tersedia, cari judul dan artis untuk memilih versi lain. |
 | Video gagal dibuka | Tekan **Coba lagi** atau pilih **Dengarkan**. Format atau izin putar dapat berbeda antarvideo. |
+| Jendela kecil tidak muncul saat menekan Home | Pastikan gambar sudah tampil dan video sedang diputar. Buka **Pengaturan Android → Aplikasi → Akses aplikasi khusus → Picture-in-Picture → Brekay Music** dan aktifkan izinnya jika tersedia. |
+| Audio berhenti ketika layar terkunci | Periksa izin aktivitas latar belakang dan pembatasan baterai untuk Brekay Music di pengaturan perangkat. |
 | Daftar podcast kosong | Periksa koneksi dan pilih genre lain. Saat Hemat data aktif, tekan **Muat podcast** untuk mengambil episode baru. |
 | Pembaruan ditolak Android | Pastikan APK sesuai perangkat dan berasal dari penanda tangan yang sama. Menghapus aplikasi juga menghapus data lokal. |
 

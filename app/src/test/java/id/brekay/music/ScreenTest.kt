@@ -431,6 +431,55 @@ class ScreenTest {
         }
     }
 
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi")
+    fun leavingAnEpisodeDuringVideoLoadingKeepsTheAudioSession() {
+        val ctx = ApplicationProvider.getApplicationContext<BrekayApp>()
+        val playback = Playback()
+        val song = Song("Ruang Cerita", "Studio Brekay", "pop", "invalid", 3600L, podcast = true)
+        val local = androidx.media3.datasource.DataSource.Factory {
+            androidx.media3.datasource.ByteArrayDataSource(byteArrayOf(0))
+        }
+        val engine = ui.runOnIdle {
+            ExoPlayer.Builder(ctx).setUsePlatformDiagnostics(false)
+                .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(local))
+                .build().also {
+                    playback.bind(it)
+                    playback.watch(listOf(song))
+                    playback.seek(23_000)
+                }
+        }
+        val loading = java.util.concurrent.CountDownLatch(1)
+        try {
+            ui.setContent {
+                FullPlayer(playback, ctx.library, {}, {}, loadVideo = {
+                    loading.await(50, java.util.concurrent.TimeUnit.SECONDS)
+                    emptyList()
+                })
+            }
+            ui.onNodeWithContentDescription("Jeda video").assertIsDisplayed()
+            ui.onNodeWithText("0:23 / 60:00").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Posisi video").assertIsNotEnabled()
+            ui.onNodeWithContentDescription("Takarir otomatis").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Layar penuh").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Setelan video").performClick()
+            ui.onNodeWithContentDescription("Kecepatan video").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Tutup setelan").performClick()
+            ui.runOnIdle {
+                val lifecycle = ui.activity.lifecycle as androidx.lifecycle.LifecycleRegistry
+                lifecycle.handleLifecycleEvent(androidx.lifecycle.Lifecycle.Event.ON_PAUSE)
+                assertNull(playback.videoKey)
+                assertTrue(engine.playWhenReady)
+                assertEquals(23_000L, engine.currentPosition)
+                lifecycle.handleLifecycleEvent(androidx.lifecycle.Lifecycle.Event.ON_RESUME)
+            }
+            ui.onNodeWithContentDescription("Putar video di sampul").assertIsDisplayed()
+        } finally {
+            loading.countDown()
+            ui.runOnIdle { playback.unbind(); engine.release() }
+        }
+    }
+
     @Test fun miniPlayerOnlyExpandsThenFullPlayerOpensArtistAfterRetry() {
         val ctx = ApplicationProvider.getApplicationContext<BrekayApp>()
         val playback = Playback()

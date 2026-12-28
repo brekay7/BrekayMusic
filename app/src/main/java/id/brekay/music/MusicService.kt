@@ -100,7 +100,7 @@ class MusicService : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.DEFAULT, focus)
             .setHandleAudioBecomingNoisy(true)
             .setUsePlatformDiagnostics(false)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
         val library = app.library
@@ -195,6 +195,11 @@ class MusicService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep an active or buffering session when the user swipes away the task.
+        if (!keepAudioRunning(session.player)) super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         scope.cancel()
         mixer.reset()
@@ -203,3 +208,6 @@ class MusicService : MediaSessionService() {
         super.onDestroy()
     }
 }
+
+internal fun keepAudioRunning(player: Player) = player.playWhenReady && player.playerError == null &&
+    (player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY)

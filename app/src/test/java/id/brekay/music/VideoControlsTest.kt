@@ -29,9 +29,9 @@ class VideoControlsTest {
                 VideoJump(1) { step, rate -> commands.add(step to rate) }
             }
         }
-        ui.onNodeWithText("−10 dtk").performTouchInput { doubleClick() }
-        ui.onNodeWithText("+10 dtk").performTouchInput { doubleClick() }
-        ui.onNodeWithText("+10 dtk").performClick()
+        ui.onNodeWithContentDescription("Mundur 10 detik").performTouchInput { doubleClick() }
+        ui.onNodeWithContentDescription("Maju 10 detik").performTouchInput { doubleClick() }
+        ui.onNodeWithContentDescription("Maju 10 detik").performClick()
         ui.mainClock.advanceTimeBy(700)
         ui.runOnIdle { assertEquals(listOf(-1 to true, 1 to true, 1 to false), commands) }
     }
@@ -57,24 +57,39 @@ class VideoControlsTest {
         val engine = ui.runOnIdle { videoDecoder(app).also { playback.bind(it); playback.watch(listOf(song)) } }
         val loading = java.util.concurrent.CountDownLatch(1)
         val requests = java.util.concurrent.atomic.AtomicInteger()
+        val mini = androidx.compose.runtime.mutableStateOf(false)
         try {
             ui.setContent {
-                FullPlayer(playback, app.library, {}, {}, loadVideo = {
-                    requests.incrementAndGet()
-                    loading.await(20, java.util.concurrent.TimeUnit.SECONDS)
-                    emptyList()
-                })
+                CompositionLocalProvider(LocalPip provides mini.value) {
+                    FullPlayer(playback, app.library, {}, {}, loadVideo = {
+                        requests.incrementAndGet()
+                        loading.await(60, java.util.concurrent.TimeUnit.SECONDS)
+                        emptyList()
+                    })
+                }
             }
             ui.waitUntil(10000) { requests.get() > 0 }
             ui.onNodeWithText("Episode").assertIsDisplayed()
             ui.onNodeWithContentDescription("Posisi video").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Takarir otomatis").assertIsDisplayed().performClick()
+            ui.onNodeWithContentDescription("Kecepatan video").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Setelan video").performClick()
             ui.onNodeWithContentDescription("Kecepatan video").performClick()
-            ui.onNodeWithText("1.25×").assertIsDisplayed()
+            ui.onNodeWithText("1.25×").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Layar penuh").performClick()
             ui.onNodeWithText("Episode").assertDoesNotExist()
             ui.onNodeWithContentDescription("Keluar layar penuh").performClick()
             ui.onNodeWithText("Episode").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Setelan video").performClick()
             ui.onNodeWithText("1.25×").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Tutup setelan").performClick()
+            ui.runOnIdle { mini.value = true }
+            ui.onNodeWithText("Episode").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Setelan video").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Jeda video").assertDoesNotExist()
+            ui.runOnIdle { mini.value = false }
+            ui.onNodeWithText("Episode").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Layar penuh").assertIsDisplayed()
             ui.runOnIdle { assertEquals(1, requests.get()) }
         } finally {
             loading.countDown()

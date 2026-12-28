@@ -35,7 +35,7 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
     val vinyl = rememberSaveable { mutableStateOf(false) }
     val video = rememberCoverVideo(song, playback, library, loadVideo)
     val full = video?.full == true
-    if (adding) PlaylistPicker(song, library.shelf) { adding = false }
+    if (adding && !LocalPip.current) PlaylistPicker(song, library.shelf) { adding = false }
     val close = { panel = Panel.PLAY }
     BackHandler(!full && panel != Panel.PLAY, onBack = close)
     val focus = remember { FocusRequester() }
@@ -83,7 +83,7 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
                         Panel.SIMILAR -> TvSimilar(song, actions, close)
                         Panel.PLAY -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Action(R.drawable.ic_arrow_back, "Tutup pemutar", 27) { video?.leave?.invoke(false); back() }
+                                Action(R.drawable.ic_arrow_back, "Tutup pemutar", 27) { video?.let { it.leave(it.resumeAudio) }; back() }
                                 Label(if (song.podcast) "PODCAST" else "SEDANG DIPUTAR", 12, Heavy, palette.accent, Modifier.weight(1f), spacing = 1.8)
                                 Action(R.drawable.ic_playlist_add, "Tambahkan ke playlist", 26) { adding = true }
                                 LikeAction(song, library, palette.accent)
@@ -110,12 +110,12 @@ internal fun TvPlayer(actions: SongActions, art: PlayingArtwork, back: () -> Uni
                             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (!song.podcast) TvButton("Lirik", R.drawable.ic_lyrics) {
-                                    if (video != null) video.leave(video.session.requested && !video.session.error)
+                                    if (video != null) video.leave(video.resumeAudio)
                                     panel = Panel.LYRICS
                                 }
                                 if (!song.isLocal) TvButton(if (video == null) "Video" else "Sampul",
                                     if (video == null) R.drawable.ic_video else R.drawable.ic_disc) {
-                                    if (video == null) playback.showVideo() else video.leave(video.session.requested && !video.session.error)
+                                    if (video == null) playback.showVideo() else video.leave(video.resumeAudio)
                                 }
                                 TvButton("Antrean", R.drawable.ic_queue_music) { panel = Panel.QUEUE }
                                 if (!song.podcast) TvButton("Lagu serupa") { panel = Panel.SIMILAR }

@@ -281,8 +281,8 @@ private fun PhoneScreen(library: Library, playback: Playback, search: SongSearch
                 expanded = true
             }
         }
-        if (queueOpen) QueueSheet(playback, library) { queueOpen = false }
-        options?.let { SongSheet(it, songActions) { options = null } }
+        if (queueOpen && !LocalPip.current) QueueSheet(playback, library) { queueOpen = false }
+        if (!LocalPip.current) options?.let { SongSheet(it, songActions) { options = null } }
     }
 }
 

@@ -30,6 +30,10 @@ class VideoPipelineTest {
         val song = Song("Tijd Loopt", "Fresku", "", "VWySSadZhXs", 242L)
         for (item in listOf(song, song.copy(podcast = true))) {
             val tracks = source.clips(item)
+            val subtitles = tracks.first().captions
+            assertTrue(subtitles.single().automatic)
+            assertTrue(subtitles.single().url.contains("fmt=vtt"))
+            assertTrue(tracks.all { it.captions == subtitles })
             assertTrue("Missing multiplexed video: $tracks", tracks.any { it.height == 360 && it.audio == null })
             assertTrue("Missing paired video: $tracks", tracks.any { it.height == 720 && it.audio?.contains("itag=140") == true })
         }

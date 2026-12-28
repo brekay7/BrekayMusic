@@ -23,6 +23,13 @@ import androidx.media3.session.SessionToken
 
 class MainActivity : ComponentActivity() {
     private val television = BuildConfig.TV
+    internal val pip by lazy { VideoPip(this) }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        pip.onHome()
+    }
+
     private val updates: Updates by viewModels()
 
     override fun onStart() {
@@ -36,10 +43,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         setContent {
-            androidx.compose.runtime.CompositionLocalProvider(LocalUpdates provides updates) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalUpdates provides updates, LocalPip provides pip.showing) {
                 BrekayScreen(model.library, model.playback, model.search, television)
-                ActivityStats(model.library.statistics)
-                UpdatePrompt(updates)
+                if (!pip.showing) {
+                    ActivityStats(model.library.statistics)
+                    UpdatePrompt(updates)
+                }
             }
         }
     }
@@ -101,22 +110,47 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
     var videoKey by mutableStateOf<String?>(null)
         private set
 
-    // Keep the queue in the session, but only the foreground video owns a playing decoder.
+    // Keep the audio session running until a video frame and both tracks are ready.
+    internal var continuingAudio by mutableStateOf(false)
+        private set
+
     fun watch(songs: List<Song>, start: Int = 0) = select(songs, start, true)
 
     fun showVideo() {
         val track = song ?: return
-        if (track.isLocal) return
+        if (track.isLocal || videoKey == track.key) return
+        val player = engine ?: return
+        tick()
+        continuingAudio = player.playWhenReady && player.playbackState != Player.STATE_ENDED && player.playerError == null
+        videoKey = track.key
+    }
+
+    internal fun videoStart(key: String?): Long? {
+        val player = engine ?: return null
+        if (!continuingAudio || key == null || key != videoKey || song?.key != key ||
+            player.currentMediaItemIndex != index) return null
+        return player.currentPosition.coerceAtLeast(0L)
+    }
+
+    internal fun handOverAudio(key: String?): Boolean {
+        val at = videoStart(key) ?: return false
+        continuingAudio = false
+        position = at
         engine?.pause()
         engine?.stop()
-        tick()
-        videoKey = track.key
+        return true
     }
 
     fun stopVideo(resume: Boolean = false) {
         if (videoKey == null) return
+        val pendingAudio = continuingAudio
+        continuingAudio = false
         videoKey = null
-        if (resume && !playing) toggle()
+        if (!resume && pendingAudio) engine?.pause()
+        if (resume) engine?.let { player ->
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            if (!player.playWhenReady) player.play()
+        }
     }
 
     fun bind(player: Player) {
@@ -157,7 +191,12 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
         duration = player.duration.takeIf { it > 0 } ?: ((song?.seconds ?: 0) * 1000)
         shuffled = player.shuffleModeEnabled
         repeat = player.repeatMode
-        if (playing || song?.key != videoKey) videoKey = null
+        // A remote pause, audio-focus loss or track change cancels any pending switch.
+        if (song?.key != videoKey || (playing && !continuingAudio) ||
+            (continuingAudio && !playing && !error)) {
+            continuingAudio = false
+            videoKey = null
+        }
         tick()
     }
 
@@ -183,6 +222,12 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
             return
         }
         val video = watch && !songs[start].isLocal
+        if (video && song?.key == songs[start].key && playing && queue == songs) {
+            showVideo()
+            onPlayRequested?.invoke()
+            return
+        }
+        continuingAudio = false
         if (video) {
             player.pause()
             player.stop()
@@ -262,6 +307,7 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
         if (to !in queue.indices) return
         if (videoKey != null && !queue[to].isLocal) {
             if (to != index) {
+                if (continuingAudio) handOverAudio(videoKey)
                 player.seekToDefaultPosition(to)
                 sync(player)
                 videoKey = queue[to].key

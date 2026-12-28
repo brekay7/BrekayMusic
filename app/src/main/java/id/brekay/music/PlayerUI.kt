@@ -31,7 +31,7 @@ internal fun clock(ms: Long): String {
 @Composable
 internal fun PlayToggle(playback: Playback, large: Boolean, palette: CoverColors = LocalPlayerColors.current,
     video: CoverVideo? = null) {
-    val error = video?.session?.error ?: playback.error
+    val error = video?.session?.let { it.error && !it.followingAudio } ?: playback.error
     val playing = video?.session?.requested ?: playback.playing
     val icon = when {
         error -> R.drawable.ic_refresh
@@ -97,7 +97,7 @@ internal fun FullPlayer(playback: Playback, library: Library, collapse: () -> Un
                 key(song.key) { LyricsScreen(song, playback, library, lookup) { lyricsOpen = false } }
             } else {
                 PlayerControls(song, playback, library, art, video, vinyl, collapse, queue, onArtist) {
-                    if (video != null) video.leave(video.session.requested && !video.session.error)
+                    if (video != null) video.leave(video.resumeAudio)
                     lyricsOpen = true
                 }
             }
@@ -111,7 +111,7 @@ private fun PlayerControls(song: Song, playback: Playback, library: Library, art
     onArtist: (Song) -> Unit, showLyrics: () -> Unit) {
     val palette = LocalPlayerColors.current
     var adding by remember(song.key) { mutableStateOf(false) }
-    if (adding) PlaylistPicker(song, library.shelf) { adding = false }
+    if (adding && !LocalPip.current) PlaylistPicker(song, library.shelf) { adding = false }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val compact = maxHeight < 720.dp
         val edge = minOf(maxWidth - 56.dp, maxHeight * .47f, 420.dp)
@@ -139,7 +139,7 @@ private fun PlayerControls(song: Song, playback: Playback, library: Library, art
             Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 56.dp else 70.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Action(R.drawable.ic_expand_more, "Tutup pemutar", 32) {
-                    video?.leave?.invoke(false)
+                    video?.let { it.leave(it.resumeAudio) }
                     collapse()
                 }
                 Label(if (song.podcast) "PODCAST" else "SEDANG DIPUTAR", 11, Bold,
@@ -192,7 +192,7 @@ private fun PlayerControls(song: Song, playback: Playback, library: Library, art
                                 if (!song.isLocal) {
                                     Spacer(Modifier.width(8.dp))
                                     Row(Modifier.clip(CircleShape).background(White.copy(.12f)).clickable {
-                                        if (video == null) playback.showVideo() else video.leave(video.session.requested && !video.session.error)
+                                        if (video == null) playback.showVideo() else video.leave(video.resumeAudio)
                                     }
                                         .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Glyph(if (video == null) R.drawable.ic_video else R.drawable.ic_disc, size = 17)

@@ -12,7 +12,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.stateDescription
+import androidx.core.content.edit
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -24,6 +29,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,8 +78,10 @@ internal class CoverVideo(
     val retry: () -> Unit,
     val pause: () -> Unit
 ) {
+    val resumeAudio get() = session.resumeAudio
+
     fun toggle() {
-        if (session.error) retry() else session.transport(!session.requested)
+        if (session.error && !session.followingAudio) retry() else session.transport(!session.requested)
     }
 }
 
@@ -89,32 +99,38 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
     val app = LocalContext.current.applicationContext as BrekayApp
     val tv = LocalTv.current
     val owner = LocalLifecycleOwner.current
+    val pip = (androidx.activity.compose.LocalActivity.current as? MainActivity)?.pip
     var full by rememberSaveable(song.key) { mutableStateOf(false) }
     var attempt by remember(song.key) { mutableIntStateOf(0) }
     var offset by rememberSaveable(song.key) { mutableLongStateOf(playback.position) }
-    val state = remember(song, attempt, owner) { VideoSession(videoDecoder(app), app.videoData(), offset) }
+    val state = remember(song, attempt, owner) { VideoSession(videoDecoder(app), app.videoData(), offset, playback) }
     fun save() {
         state.tick()
         offset = state.position
         if (playback.song?.key == song.key && !playback.playing && state.frame) playback.seek(offset)
     }
     fun leave(resume: Boolean) {
-        save()
-        state.transport(false)
-        playback.stopVideo(resume)
+        state.returnToAudio(resume)
+        offset = state.position
     }
-    BackHandler { if (full) full = false else leave(false) }
+    BackHandler { if (full) full = false else leave(state.resumeAudio) }
     ImmersiveVideo(full, tv)
-    DisposableEffect(state, owner) {
+    LaunchedEffect(pip, state, state.pipReady, state.aspect, state.requested) { pip?.update(state) }
+    DisposableEffect(state, owner, pip) {
+        pip?.attach(state)
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                save()
-                state.transport(false)
+            // Auto-enter on Android 12+ may finish after ON_PAUSE. ON_STOP catches
+            // denied PiP, screen lock, and windows that are no longer visible.
+            if (playback.videoKey == song.key) when (event) {
+                Lifecycle.Event.ON_PAUSE -> if (pip?.keepVideoOnPause() != true) leave(state.resumeAudio)
+                Lifecycle.Event.ON_STOP -> if (pip?.keepVideoOnStop() != true) leave(state.resumeAudio)
+                else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
         onDispose {
             owner.lifecycle.removeObserver(observer)
+            pip?.detach(state)
             state.release()
         }
     }
@@ -136,21 +152,21 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
             if (state.requested && (!state.frame || state.buffering)) state.unavailable()
         }
     }
-    var counted by remember(song.key) { mutableStateOf(false) }
+    var counted by remember(song.key) { mutableStateOf(state.followingAudio && playback.playing && !playback.loading) }
     LaunchedEffect(state, state.playing, state.frame) {
-        if (state.playing && state.frame) {
-            if (!counted) {
-                counted = true
-                library.played(song)
-            }
-            while (isActive) {
-                state.tick()
-                offset = state.position
-                delay(750)
-            }
+        if (state.playing && state.frame && !counted) {
+            counted = true
+            library.played(song)
         }
     }
-    return CoverVideo(state, full, { full = !full }, ::leave, { attempt++ }) {
+    LaunchedEffect(state, state.playing, state.followingAudio) {
+        if (state.playing || state.followingAudio) while (isActive) {
+            state.tick()
+            offset = state.position
+            delay(250)
+        }
+    }
+    return CoverVideo(state, full || LocalPip.current, { full = !full }, ::leave, { attempt++ }) {
         save()
         state.transport(false)
     }
@@ -159,7 +175,8 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
 @Composable
 internal fun InlineVideo(video: CoverVideo, modifier: Modifier) {
     key(video.session) {
-        VideoSurface(video.session, modifier, video.full, video.fullscreen, { video.leave(true) }, video.retry)
+        VideoSurface(video.session, modifier, video.full, video.fullscreen,
+            { video.leave(video.session.error || video.resumeAudio) }, video.retry)
     }
 }
 
@@ -167,21 +184,52 @@ internal fun InlineVideo(video: CoverVideo, modifier: Modifier) {
 private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
     fullscreen: () -> Unit, listen: () -> Unit, retry: () -> Unit) {
     val tv = LocalTv.current
+    val mini = LocalPip.current
+    val host = (androidx.activity.compose.LocalActivity.current as? MainActivity)?.pip
     var visible by remember { mutableStateOf(true) }
+    var panel by remember { mutableStateOf<VideoPanel?>(null) }
+    val tracks = state.selected?.captions.orEmpty()
+    val context = LocalContext.current.applicationContext
+    val prefs = remember(context) { context.getSharedPreferences("captions", 0) }
+    var enabled by remember { mutableStateOf(prefs.getBoolean("enabled", true)) }
+    var chosen by remember(tracks) { mutableStateOf(tracks.firstOrNull()) }
+    val track = chosen.takeIf { enabled }
+    var lines by remember(track) { mutableStateOf(emptyList<CaptionLine>()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    fun choose(next: CaptionTrack?) {
+        enabled = next != null
+        if (next != null) chosen = next
+        prefs.edit { putBoolean("enabled", enabled) }
+        message = next?.label ?: "Takarir nonaktif"
+    }
+    LaunchedEffect(track) {
+        if (track != null) {
+            lines = try {
+                runInterruptible(Dispatchers.IO) { fetchCaptions(track) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { emptyList() }
+            if (lines.isEmpty()) message = "Takarir gagal dimuat"
+        }
+    }
+    LaunchedEffect(message) { if (message != null) { delay(1800); message = null } }
+    BackHandler(panel != null) { panel = if (panel == VideoPanel.MAIN) null else VideoPanel.MAIN }
+    LaunchedEffect(state.error) { if (state.error) panel = null }
     var interaction by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf(false) }
-    val controls = visible || !state.playing || dragging || state.error || state.buffering || !state.frame
+    val controls = !mini && (panel != null || visible || !state.playing || dragging || state.error || state.buffering || !state.frame)
+    LaunchedEffect(mini) { if (mini) { panel = null; message = null; dragging = false } }
     val focus = remember { FocusRequester() }
     fun reveal() { visible = true; interaction++ }
-    LaunchedEffect(controls, interaction, state.playing, dragging, full) {
-        if (controls && state.playing && !dragging) {
+    LaunchedEffect(controls, interaction, state.playing, dragging, full, panel) {
+        if (controls && state.playing && !dragging && panel == null) {
             delay(3500)
             visible = false
         }
     }
     var hasFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(state.error, full, controls) {
-        if (tv && (full || hasFocus || visible)) {
+    LaunchedEffect(state.error, full, controls, panel, mini) {
+        if (tv && !mini && (full || hasFocus || visible)) {
             withFrameNanos { }
             focus.requestFocus()
         }
@@ -210,57 +258,80 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
                     isOpaque = true
                     state.player.setVideoTextureView(this)
                 }
-            }, modifier = Modifier.aspectRatio(state.aspect), onRelease = {
+            }, modifier = Modifier.aspectRatio(state.aspect).onGloballyPositioned {
+                if (!mini && host != null) {
+                    val area = it.boundsInWindow()
+                    host.bounds(android.graphics.Rect(area.left.roundToInt(), area.top.roundToInt(),
+                        area.right.roundToInt(), area.bottom.roundToInt()))
+                }
+            }, onRelease = {
                 it.keepScreenOn = false
                 state.detach(it)
             }, update = { it.keepScreenOn = state.playing })
-            Box(Modifier.matchParentSize().pointerInput(state) {
+            if (!mini && panel == null) Box(Modifier.matchParentSize().pointerInput(state) {
                 detectTapGestures(onTap = { if (visible) visible = false else reveal() },
                     onDoubleTap = { point ->
                         reveal()
-                        state.seek(state.position + if (point.x < size.width / 2) -10000 else 10000)
+                        val forward = point.x >= size.width / 2
+                        message = if (forward) "+10 detik" else "−10 detik"
+                        state.seek(state.position + if (forward) 10000 else -10000)
                     })
             })
         }
         if (state.error) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Label("Video belum bisa diputar", 15, Heavy)
+                if (state.followingAudio) Label("Audio tetap diputar", 12, color = Grey)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.focusRequester(focus), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvButton("Coba lagi", click = retry)
                     TvButton("Dengarkan", click = listen)
                 }
             }
+        } else if (!mini && panel != null) {
+            Box(Modifier.matchParentSize().then(if (full) Modifier.safeDrawingPadding() else Modifier)) {
+                VideoSettings(state, requireNotNull(panel), focus, tracks, track, ::choose) {
+                    panel = it
+                    reveal()
+                }
+            }
         } else if (controls) {
-            Box(Modifier.matchParentSize().background(Color.Black.copy(.43f))
-                .then(if (full) Modifier.safeDrawingPadding() else Modifier)) {
-                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 5.dp),
+            val shade = Color.Black.copy(.68f)
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(shade,
+                Color.Black.copy(.10f), shade))).then(if (full) Modifier.safeDrawingPadding() else Modifier)) {
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    VideoChip("Audio", "Beralih ke audio", listen)
+                    Action(R.drawable.ic_headset, "Beralih ke audio", 22, click = listen)
                     Spacer(Modifier.weight(1f))
-                    val variants = remember(state.choices) { state.choices.distinctBy { it.height }.sortedBy { it.height } }
-                    val selected = state.selected
-                    if (selected != null) {
-                        VideoChip("${selected.height}p", "Kualitas video") {
-                            reveal()
-                            if (variants.size > 1) {
-                                val i = variants.indexOfFirst { it.height == selected.height }
-                                state.select(variants[(i + 1) % variants.size])
-                            }
+                    val active = track != null && lines.isNotEmpty()
+                    Box(Modifier.size(48.dp).tvFocus(true).semantics {
+                        contentDescription = "Takarir otomatis"
+                        stateDescription = when {
+                            state.selected == null -> "Memuat"
+                            tracks.isEmpty() -> "Tidak tersedia"
+                            active -> track?.label.orEmpty()
+                            else -> "Nonaktif"
+                        }
+                    }.clickable {
+                        reveal()
+                        if (tracks.isEmpty()) message = if (state.selected == null) "Memuat video…" else "Takarir tidak tersedia"
+                        else choose(if (enabled) null else chosen ?: tracks.first())
+                    }, Alignment.Center) {
+                        val ink = if (active) White else if (tracks.isEmpty()) Grey else White
+                        val shape = RoundedCornerShape(3.dp)
+                        Box(Modifier.size(26.dp, 18.dp).clip(shape).border(1.6.dp, ink, shape)
+                            .background(if (active) White else Color.Transparent), Alignment.Center) {
+                            Label("CC", 11, Heavy, if (active) Black else ink)
                         }
                     }
-                    VideoChip(state.speed.toString().removeSuffix(".0") + "×", "Kecepatan video") {
-                        reveal()
-                        state.rate(if (state.speed == videoRates.last()) -videoRates.size else 1)
-                    }
-                    Action(if (full) R.drawable.ic_restore else R.drawable.ic_fullscreen,
-                        if (full) "Keluar layar penuh" else "Layar penuh", click = fullscreen)
+                    Action(R.drawable.ic_settings, "Setelan video", 23) { reveal(); panel = VideoPanel.MAIN }
                 }
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                     VideoJump(-1) { step, speed ->
                         reveal()
-                        if (speed) state.rate(step) else state.seek(state.position + step * 10000)
+                        if (speed) { state.rate(step); message = speedLabel(state.speed) }
+                        else state.seek(state.position + step * 10000)
                     }
                     Box(Modifier.focusRequester(focus).size(50.dp).clip(CircleShape)
                         .background(Black.copy(.7f)).tvFocus(true).clickable {
@@ -274,10 +345,20 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
                     }
                     VideoJump(1) { step, speed ->
                         reveal()
-                        if (speed) state.rate(step) else state.seek(state.position + step * 10000)
+                        if (speed) { state.rate(step); message = speedLabel(state.speed) }
+                        else state.seek(state.position + step * 10000)
                     }
                 }
-                VideoProgress(state, Modifier.align(Alignment.BottomCenter)) { dragging = it; reveal() }
+                VideoProgress(state, Modifier.align(Alignment.BottomCenter), full, fullscreen) { dragging = it; reveal() }
+            }
+        }
+        if (!state.error && panel == null) {
+            val info = message.takeUnless { mini }
+            if (info != null) Label(info, 12, Bold, modifier = Modifier.align(Alignment.TopCenter)
+                .padding(top = 44.dp).background(Black.copy(.9f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp))
+            if (state.frame && lines.isNotEmpty()) {
+                CaptionOverlay(state, lines, full, controls, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -300,33 +381,52 @@ internal fun videoCommand(code: Int, immersive: Boolean): VideoKey? = when (code
 }
 
 @Composable
-private fun VideoChip(text: String, label: String, action: () -> Unit) {
-    Box(Modifier.padding(4.dp).height(36.dp).clip(CircleShape).background(Black.copy(.62f))
-        .tvFocus(true).semantics { contentDescription = label }.clickable(onClick = action)
-        .padding(horizontal = 12.dp), Alignment.Center) { Label(text, 13, Heavy) }
-}
-
-@Composable
-internal fun VideoJump(step: Int, command: (Int, Boolean) -> Unit) {
-    Box(Modifier.height(46.dp).clip(CircleShape).background(Black.copy(.56f)).tvFocus(true)
-        .combinedClickable(onClick = { command(step, false) }, onDoubleClick = { command(step, true) })
-        .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-        Label(if (step > 0) "+10 dtk" else "−10 dtk", 12, Bold)
+private fun CaptionOverlay(state: VideoSession, lines: List<CaptionLine>, full: Boolean, controls: Boolean,
+    modifier: Modifier) {
+    val text by remember(lines, state) { derivedStateOf { lines.lineAt(state.position) } }
+    val size = if (LocalPip.current && !LocalTv.current) 11 else if (full) 21 else if (LocalTv.current) 16 else 13
+    text?.let {
+        Label(it, size, Bold, White, modifier.padding(horizontal = 10.dp, vertical = if (controls) 45.dp else 9.dp)
+            .background(Color.Black.copy(.78f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+            lines = if (full) 3 else 2, center = true)
     }
 }
 
 @Composable
-private fun VideoProgress(state: VideoSession, modifier: Modifier, dragging: (Boolean) -> Unit) {
+internal fun VideoJump(step: Int, command: (Int, Boolean) -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).tvFocus(true)
+        .semantics { contentDescription = if (step > 0) "Maju 10 detik" else "Mundur 10 detik" }
+        .combinedClickable(onClick = { command(step, false) }, onDoubleClick = { command(step, true) }),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.graphicsLayer { scaleX = step.toFloat() }) { Glyph(R.drawable.ic_jump, size = 32) }
+        Label("10", 11, Heavy, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VideoProgress(state: VideoSession, modifier: Modifier, full: Boolean, fullscreen: () -> Unit,
+    dragging: (Boolean) -> Unit) {
     var drag by remember { mutableStateOf<Float?>(null) }
-    val duration = state.duration
+    val duration = state.duration.takeIf { it > 0 } ?: state.audioDuration
     val current = drag?.toLong() ?: state.position
-    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    val limit = duration.coerceAtLeast(1L).toFloat()
+    val progress = if (duration > 0) current.toFloat().coerceIn(0f, limit) else 0f
+    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Label(clock(current) + " / " + if (duration > 0) clock(duration) else "–:––", 12, Bold)
-        Slider(current.toFloat().coerceIn(0f, duration.coerceAtLeast(1).toFloat()),
-            onValueChange = { drag = it; dragging(true) }, enabled = duration > 0,
+        Spacer(Modifier.width(9.dp))
+        Slider(progress,
+            onValueChange = { drag = it; dragging(true) }, enabled = state.duration > 0,
             onValueChangeFinished = { drag?.let { state.seek(it.toLong()) }; drag = null; dragging(false) },
-            valueRange = 0f..duration.coerceAtLeast(1).toFloat(), modifier = Modifier.weight(1f)
+            valueRange = 0f..limit, modifier = Modifier.weight(1f)
                 .semantics { contentDescription = "Posisi video" },
-            colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = White.copy(.35f)))
+            thumb = { Box(Modifier.size(if (drag != null) 16.dp else 10.dp).background(Accent, CircleShape)) },
+            track = {
+                Box(Modifier.fillMaxWidth().height(3.dp).background(White.copy(.35f), CircleShape)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress / limit).background(Accent, CircleShape))
+                }
+            })
+        Action(if (full) R.drawable.ic_restore else R.drawable.ic_fullscreen,
+            if (full) "Keluar layar penuh" else "Layar penuh", size = 24, click = fullscreen)
     }
 }

@@ -6,6 +6,20 @@
     "videoId": "VWySSadZhXs",
     "title": "Tijd Loopt"
   },
+  "captions": {
+    "playerCaptionsTracklistRenderer": {
+      "captionTracks": [
+        {
+          "baseUrl": "https://www.youtube.com/api/timedtext?v=VWySSadZhXs&lang=id&kind=asr",
+          "name": { "simpleText": "Indonesia" },
+          "vssId": "a.id",
+          "languageCode": "id",
+          "kind": "asr",
+          "isTranslatable": true
+        }
+      ]
+    }
+  },
   "streamingData": {
     "adaptiveFormats": [
       {
