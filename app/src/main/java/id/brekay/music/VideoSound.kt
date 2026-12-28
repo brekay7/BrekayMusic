@@ -54,7 +54,7 @@ internal class SoundTraceSink(sink: AudioSink, private val trace: SoundTrace) : 
 // Scan a bounded interval around the current song position, independently of the visible player.
 private fun clipTrace(data: DataSource.Factory, uri: String, song: List<SoundBlock>,
     durationDelta: Long): List<SoundBlock>? {
-    if (song.size < 140) return null
+    if (song.isEmpty()) return null
     val extractor = MediaExtractorCompat(DefaultExtractorsFactory(), data)
     try {
         extractor.setDataSource(uri)
@@ -66,7 +66,7 @@ private fun clipTrace(data: DataSource.Factory, uri: String, song: List<SoundBlo
         extractor.selectTrack(track)
         // Duration only bounds the search. It is never used as the answer.
         val startMs = (song.first().ms - 15_000 - (-durationDelta).coerceIn(0, 35_000)).coerceAtLeast(0L)
-        val endMs = song.last().ms + 22_000 + durationDelta.coerceIn(0, 50_000)
+        val endMs = maxOf(song.last().ms, song.first().ms + 4400) + 22_000 + durationDelta.coerceIn(0, 50_000)
         if (startMs > 0) extractor.seekTo(startMs * 1000, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
         val decoder = MediaCodec.createDecoderByType(mime)
         try {
@@ -122,14 +122,20 @@ internal suspend fun findIntro(uri: String, data: DataSource.Factory, delta: Lon
     val source = current() ?: return null
     return withTimeoutOrNull(15_000) {
         var samples = source.snapshot()
-        while (samples.size < 220 && source === current()) {
-            delay(250)
+        // Decode the clip while the service gathers the first seconds of the song.
+        while (samples.isEmpty() && source === current()) {
+            delay(100)
             samples = source.snapshot()
         }
         if (source !== current()) return@withTimeoutOrNull null
         try {
             val clip = runInterruptible(Dispatchers.IO) { clipTrace(data, uri, samples, delta) }
                 ?: return@withTimeoutOrNull null
+            samples = source.snapshot()
+            while (samples.size < 160 && source === current()) {
+                delay(100)
+                samples = source.snapshot()
+            }
             // At the beginning the song may still contain speech or silence absent in the
             // shorter clip. Reuse the same measurements as more of the song is played.
             repeat(5) { pass ->

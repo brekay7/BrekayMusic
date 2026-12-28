@@ -4,20 +4,20 @@
 
 Pemutar musik dan podcast berbahasa Indonesia untuk **Android 8.0+**, **Android TV**, dan **Google TV**. Susun playlist pribadi, temukan Daily Mix baru setiap hari, lalu pilih untuk mendengarkan audio atau menonton video.
 
-**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.15.4](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
+**[Lihat rilis terbaru](https://github.com/brekay7/BrekayMusic/releases/latest)** · [Catatan versi 0.15.5](RELEASE.md) · [Lisensi GPL-3.0-or-later](LICENSE)
 
 ![Tampilan Brekay Music di HP dan Android TV](docs/preview.jpg)
 
 ## Pilih APK untuk perangkatmu
 
-| Perangkat | Unduh versi 0.15.4 | Navigasi |
+| Perangkat | Unduh versi 0.15.5 | Navigasi |
 | --- | --- | --- |
-| HP dan tablet Android | [Brekay-Music-HP-0.15.4.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.4/Brekay-Music-HP-0.15.4.apk) | Sentuh dan geser |
-| Android TV dan Google TV | [Brekay-Music-TV-0.15.4.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.4/Brekay-Music-TV-0.15.4.apk) | Tombol arah, OK, Kembali, dan tombol media |
+| HP dan tablet Android | [Brekay-Music-HP-0.15.5.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.5/Brekay-Music-HP-0.15.5.apk) | Sentuh dan geser |
+| Android TV dan Google TV | [Brekay-Music-TV-0.15.5.apk](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.5/Brekay-Music-TV-0.15.5.apk) | Tombol arah, OK, Kembali, dan tombol media |
 
 Unduh satu APK sesuai perangkat. Untuk TV, salin berkas melalui USB atau transfer file. Buka APK melalui pengelola berkas, lalu pilih **Instal**. Jika Android meminta izin memasang aplikasi, berikan hanya kepada pengelola berkas yang digunakan dan cabut lagi setelah instalasi.
 
-**Sudah memakai 0.15.3?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
+**Sudah memakai 0.15.4?** Pasang APK yang sesuai langsung di atas versi lama agar koleksi dan unduhan tetap ada. Kedua varian memakai ID aplikasi yang sama, `id.brekay.music`, sehingga hanya satu varian yang bisa terpasang di setiap perangkat.
 
 Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay7/BrekayMusic/releases) saat aplikasi dibuka atau kembali aktif, paling sering sekali dalam 24 jam. Jika tersedia versi baru, aplikasi menawarkan APK sesuai perangkat. Android tetap meminta konfirmasi pemasangan. Di **Pengaturan → Pembaruan otomatis**, lihat versi yang terpasang, aktifkan atau matikan pemeriksaan otomatis, atau pilih **Periksa sekarang**. Saat pembaruan tersedia, pilih **Lihat pembaruan** untuk memeriksa nomor versi dan ukuran unduhan. Aplikasi menampilkan progres lalu memverifikasi APK sebelum membuka pemasang Android.
 
@@ -33,9 +33,11 @@ Mulai versi 0.13.0, Brekay memeriksa [GitHub Releases](https://github.com/brekay
 
 Ketuk sampul lagu atau ikon **Video**. Di TV, sorot sampul dan tekan **OK**. Pilih **Tonton** untuk membuka video podcast. Jika lagu atau podcast sedang diputar, Brekay mempertahankan audio yang sama saat membuka video, mengganti kualitas, dan kembali ke sampul. Jika gambar tertinggal, Brekay menyesuaikan posisi video tanpa mengulang suara. Kontrol media Android tetap mengendalikan pemutaran.
 
-**Intro klip berbeda?** Saat membuka klip dari unggahan lain, Brekay mencocokkan pola suara lagu dengan bagian pendek dari audio klip. Lagu terus diputar selama proses ini. Jika klip punya intro tambahan 8 detik, misalnya, detik ke-30 lagu akan berpasangan dengan detik ke-38 klip. Gambar dan takarir menggunakan waktu klip. Posisi di bilah pemutar tetap mengikuti lagu.
+**Sinkronisasi di latar belakang.** Begitu lagu mulai diputar, Brekay mencari klip dan mencocokkan pola suaranya dengan lagu. Proses ini juga berjalan saat kamu meninggalkan layar pemutar. Jika intro video lebih panjang 8 detik, misalnya, detik ke-30 lagu berpasangan dengan detik ke-38 klip. Gambar dan takarir mengikuti waktu klip. Bilah pemutar tetap mengikuti lagu.
 
-Pencocokan pertama dapat memerlukan beberapa detik dan sedikit kuota tambahan. Brekay hanya menyimpan selisih waktu di perangkat untuk pasangan rekaman dan klip tersebut. Pengukuran suara berlangsung di memori tanpa akses mikrofon. Jika koneksi lambat atau klip gagal dimuat, audio tetap berjalan.
+Jika pencocokan sudah selesai saat kamu membuka video, gambar pertama langsung memakai waktu yang sesuai. Jika kamu membuka video lebih awal, audio tetap berjalan dan gambar menyesuaikan setelah hasilnya tersedia. Waktu untuk memuat gambar tetap bergantung pada koneksi dan perangkat. Saat berganti lagu, Brekay membatalkan pekerjaan untuk lagu sebelumnya.
+
+Persiapan ini bisa memakai kuota meski kamu tidak membuka video. Aktifkan **Hemat data** jika kamu ingin menunda pencocokan sampai membuka video. Brekay melewati persiapan untuk podcast dan berkas lokal. Pengukuran suara berlangsung di memori tanpa akses mikrofon. Hanya selisih waktu untuk pasangan lagu dan klip yang disimpan di perangkat.
 
 Untuk mengatur sendiri, buka **Setelan video → Sinkronisasi video** saat beralih dari lagu ke klip berbeda. Jika gambar terlambat, tekan **+**. Jika gambar terlalu cepat, tekan **−**. Geser 0,1 atau 1 detik setiap kali menekan tombol. Pilih **Cocokkan otomatis** untuk menghapus penyesuaian manual dan mencoba lagi. Menu ini tidak diperlukan saat video dan audio berasal dari unggahan yang sama.
 

@@ -38,6 +38,8 @@ class BrekayApp : Application() {
     }
 
     @Volatile internal var soundTrace: SoundTrace? = null
+    internal val videoSync by lazy { getSharedPreferences("video_sync", MODE_PRIVATE) }
+    internal var videoPreparation: VideoPreparation? = null
     val library by lazy { Library(this) }
     val source by lazy { YoutubeMusicSource() }
     internal val resolver by lazy { StreamResolver(source, library) }
@@ -112,6 +114,9 @@ class MusicService : MediaSessionService() {
         }
 
         val library = app.library
+        val preparation = VideoPreparation(scope, app.videoSync, app.source::clips,
+            measure = { url, delta -> findIntro(url, app.videoData(), delta) { app.soundTrace } })
+        app.videoPreparation = preparation
         var active = build(true)
         app.soundTrace = traces[active]
         val openApp = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
@@ -120,12 +125,16 @@ class MusicService : MediaSessionService() {
         val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
         var counted = false
         var retried: String? = null
-        fun countPlay() {
-            if (!active.isPlaying || counted) return
-            counted = true
-            active.currentMediaItem?.mediaId?.let { id ->
-                runCatching { Song.decode(id) }.getOrNull()?.let(library::played)
+        fun onPlaybackStarted() {
+            if (!active.isPlaying) return
+            val id = active.currentMediaItem?.mediaId ?: return
+            val song = runCatching { Song.decode(id) }.getOrNull() ?: return
+            if (!counted) {
+                counted = true
+                library.played(song)
             }
+            val duration = active.duration.takeIf { it > 0L } ?: song.seconds * 1000
+            preparation.start(song, resolver.activeId(song), duration, library.dataSaver)
         }
         val listener = object : Player.Listener {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -141,6 +150,10 @@ class MusicService : MediaSessionService() {
                 if (player !== active || events.size() == 1 && events.contains(Player.EVENT_VOLUME_CHANGED)) return
                 if (events.containsAny(Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) {
                     mixer.reset()
+                }
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) || player.playerError != null ||
+                    player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                    preparation.clear()
                 }
                 if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                     retried = null
@@ -164,7 +177,7 @@ class MusicService : MediaSessionService() {
                         }
                     }
                 }
-                countPlay()
+                if (!counted || events.contains(Player.EVENT_IS_PLAYING_CHANGED)) onPlaybackStarted()
                 wake.trySend(Unit)
             }
         }
@@ -175,6 +188,7 @@ class MusicService : MediaSessionService() {
         }
         mixer = Crossfade(library, { build(false) }) { incoming ->
             active.removeListener(listener)
+            preparation.clear()
             active = incoming
             app.soundTrace = traces[incoming]
             retried = null
@@ -182,7 +196,7 @@ class MusicService : MediaSessionService() {
             configure()
             active.addListener(listener)
             session.player = active
-            countPlay()
+            onPlaybackStarted()
         }
         active.addListener(listener)
         scope.launch {
@@ -190,6 +204,7 @@ class MusicService : MediaSessionService() {
                 .collect {
                     mixer.reset()
                     configure()
+                    if (library.dataSaver) preparation.clear() else onPlaybackStarted()
                     wake.trySend(Unit)
                 }
         }
@@ -211,7 +226,10 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        (application as BrekayApp).soundTrace = null
+        val app = application as BrekayApp
+        app.videoPreparation?.clear()
+        app.videoPreparation = null
+        app.soundTrace = null
         scope.cancel()
         mixer.reset()
         session.player.release()

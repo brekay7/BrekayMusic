@@ -23,7 +23,8 @@ internal class VideoSession(
     start: Long,
     private val audio: Playback? = null,
     private val syncPrefs: SharedPreferences? = null,
-    private val recordingId: String? = audio?.song?.key
+    private val recordingId: String? = audio?.song?.key,
+    private val preparation: VideoPreparation.Ticket? = null
 ) : Player.Listener {
     var choices by mutableStateOf(emptyList<VideoVariant>())
         private set
@@ -71,8 +72,7 @@ internal class VideoSession(
     private fun imageTime() = captionTime.coerceAtLeast(0L)
 
     private fun restoreSync(clip: ClipSound?) {
-        val pair = if (followingAudio && clip != null && recordingId != null && clip.id != recordingId)
-            "$recordingId/${clip.id}" else null
+        val pair = if (followingAudio) syncPair(recordingId, clip) else null
         if (syncKey == pair) return
         syncKey = pair
         matched = pair != null && syncPrefs?.contains(pair) == true
@@ -83,6 +83,7 @@ internal class VideoSession(
     private fun applyOffset(value: Long, byUser: Boolean) {
         val pair = syncKey ?: return
         if (released || audio?.videoAudio(key) == null) return
+        if (byUser) preparation?.cancelMatch()
         manual = byUser
         matched = true
         offsetMs = value.coerceIn(-120_000L, 120_000L)
@@ -100,6 +101,7 @@ internal class VideoSession(
 
     fun realign() {
         val pair = syncKey ?: return
+        preparation?.cancelMatch()
         applyOffset(0, false)
         syncPrefs?.edit {
             remove(pair)
@@ -114,8 +116,9 @@ internal class VideoSession(
         val attempt = matchAttempt
         matching = true
         try {
-            val difference = if (audioDuration > 0 && clip.durationMs > 0) clip.durationMs - audioDuration else 0
-            val result = findIntro(clip.url, data, difference, trace) ?: return
+            val prepared = if (attempt == 0) preparation?.correction(clip) else null
+            if (manual || released || error || attempt != matchAttempt || selected?.clip != clip) return
+            val result = prepared ?: findIntro(clip.url, data, clip.durationDelta(audioDuration), trace) ?: return
             if (!manual && !released && !error && attempt == matchAttempt && selected?.clip == clip)
                 applyOffset(result, false)
         } finally { matching = false }

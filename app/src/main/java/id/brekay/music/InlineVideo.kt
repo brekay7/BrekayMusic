@@ -103,9 +103,13 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
     var full by rememberSaveable(song.key) { mutableStateOf(false) }
     var attempt by remember(song.key) { mutableIntStateOf(0) }
     var offset by rememberSaveable(song.key) { mutableLongStateOf(playback.position) }
+    val recording = remember(song, attempt, owner) { app.resolver.activeId(song) }
+    val preparation = remember(song, attempt, owner) {
+        if (load == null && attempt == 0 && playback.continuingAudio)
+            app.videoPreparation?.ticket(song, recording) else null
+    }
     val state = remember(song, attempt, owner) {
-        VideoSession(videoDecoder(app), app.videoData(), offset, playback,
-            app.getSharedPreferences("video_sync", 0), app.resolver.activeId(song))
+        VideoSession(videoDecoder(app), app.videoData(), offset, playback, app.videoSync, recording, preparation)
     }
     val clip = state.selected?.clip
     LaunchedEffect(state, clip, state.matchAttempt, state.manual, state.error) {
@@ -144,11 +148,10 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
         }
     }
     LaunchedEffect(state) {
-        val options = withTimeoutOrNull(25_000) {
-            runInterruptible(Dispatchers.IO) {
-                runCatching { load?.invoke(song) ?: app.source.clips(song) }.getOrDefault(emptyList())
-            }
-        }.orEmpty()
+        // Only wait for stream metadata. Audio matching can finish independently.
+        val options = preparation?.variants().orEmpty().ifEmpty {
+            loadVideoOptions(song, load ?: app.source::clips)
+        }
         // The extractor may complete on a worker. Only touch Media3 on its own looper.
         withContext(android.os.Handler(state.player.applicationLooper).asCoroutineDispatcher()) {
             ensureActive()

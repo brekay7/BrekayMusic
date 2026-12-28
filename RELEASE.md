@@ -1,15 +1,17 @@
-# Brekay Music 0.15.4
+# Brekay Music 0.15.5
 
 | Perangkat | Unduhan |
 | --- | --- |
-| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.4/Brekay-Music-HP-0.15.4.apk) |
-| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.4/Brekay-Music-TV-0.15.4.apk) |
+| HP dan tablet Android | [Brekay Music HP](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.5/Brekay-Music-HP-0.15.5.apk) |
+| Android TV dan Google TV | [Brekay Music TV](https://github.com/brekay7/BrekayMusic/releases/download/v0.15.5/Brekay-Music-TV-0.15.5.apk) |
 
-### Sinkronisasi lagu dan video
+### Sinkronisasi video dimulai saat lagu diputar
 
-- Saat beralih dari lagu ke video, suara tetap berjalan. Brekay mencocokkan pola suara untuk menemukan bagian yang sama, termasuk saat panjang intro berbeda.
-- Gambar dan takarir mengikuti hasil pencocokan. Posisi lagu tetap sama saat kamu membuka video, mengganti kualitas, atau kembali ke sampul.
-- Koreksi tersimpan di perangkat untuk pasangan lagu dan video tersebut. Pencocokan pertama bisa memerlukan beberapa detik dan sedikit kuota tambahan.
+- Brekay mencari klip dan mulai mencocokkan suara di latar belakang, termasuk saat kamu berada di luar layar pemutar.
+- Jika hasilnya sudah siap, video langsung dibuka di bagian yang sesuai dengan lagu. Jika kamu beralih lebih awal, audio tetap berjalan dan gambar menyesuaikan begitu pencocokan selesai.
+- Berganti lagu membatalkan persiapan sebelumnya. Koreksi manual tetap tersimpan untuk pasangan lagu dan klip yang sama.
+
+Persiapan di latar belakang dapat memakai kuota meski video tidak dibuka. Aktifkan **Hemat data** untuk menundanya sampai kamu membuka video. Waktu memuat gambar pertama tetap bergantung pada koneksi dan perangkat.
 
 ### Jika gambar masih kurang pas
 
@@ -21,4 +23,4 @@ Untuk versi konser, remix, atau video dengan sisipan di tengah lagu, satu koreks
 
 Pilih **Pengaturan → Pembaruan otomatis → Periksa sekarang** atau pasang APK sesuai perangkat langsung di atas versi sebelumnya. Android akan meminta konfirmasi pemasangan.
 
-[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.15.4/README.md)
+[Petunjuk penggunaan dan privasi](https://github.com/brekay7/BrekayMusic/blob/v0.15.5/README.md)
