@@ -103,7 +103,16 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
     var full by rememberSaveable(song.key) { mutableStateOf(false) }
     var attempt by remember(song.key) { mutableIntStateOf(0) }
     var offset by rememberSaveable(song.key) { mutableLongStateOf(playback.position) }
-    val state = remember(song, attempt, owner) { VideoSession(videoDecoder(app), app.videoData(), offset, playback) }
+    val state = remember(song, attempt, owner) {
+        VideoSession(videoDecoder(app), app.videoData(), offset, playback,
+            app.getSharedPreferences("video_sync", 0), app.resolver.activeId(song))
+    }
+    val clip = state.selected?.clip
+    LaunchedEffect(state, clip, state.matchAttempt, state.manual, state.error) {
+        if (clip != null && !song.podcast && !state.manual && !state.error) {
+            state.align(clip) { app.soundTrace }
+        }
+    }
     fun save() {
         state.tick()
         offset = state.position
@@ -383,7 +392,7 @@ internal fun videoCommand(code: Int, immersive: Boolean): VideoKey? = when (code
 @Composable
 private fun CaptionOverlay(state: VideoSession, lines: List<CaptionLine>, full: Boolean, controls: Boolean,
     modifier: Modifier) {
-    val text by remember(lines, state) { derivedStateOf { lines.lineAt(state.position) } }
+    val text by remember(lines, state) { derivedStateOf { lines.lineAt(state.captionTime) } }
     val size = if (LocalPip.current && !LocalTv.current) 11 else if (full) 21 else if (LocalTv.current) 16 else 13
     text?.let {
         Label(it, size, Bold, White, modifier.padding(horizontal = 10.dp, vertical = if (controls) 45.dp else 9.dp)

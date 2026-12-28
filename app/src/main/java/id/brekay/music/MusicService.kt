@@ -37,6 +37,7 @@ class BrekayApp : Application() {
         deleteSharedPreferences("google")
     }
 
+    @Volatile internal var soundTrace: SoundTrace? = null
     val library by lazy { Library(this) }
     val source by lazy { YoutubeMusicSource() }
     internal val resolver by lazy { StreamResolver(source, library) }
@@ -60,14 +61,16 @@ internal fun musicSilenceProcessor() = SilenceSkippingAudioProcessor(
     1_600_000L, 0.02f, 850_000L, 100, 96
 )
 
-internal class MusicRenderers(context: Context, private val library: Library) : DefaultRenderersFactory(context) {
+internal class MusicRenderers(context: Context, private val library: Library,
+    val trace: SoundTrace = SoundTrace()) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean): AudioSink {
         val chain = DefaultAudioSink.DefaultAudioProcessorChain(
             arrayOf(MusicEqualizer { library.eq }), musicSilenceProcessor(), SonicAudioProcessor())
-        return DefaultAudioSink.Builder(context).setAudioProcessorChain(chain)
+        val sink = DefaultAudioSink.Builder(context).setAudioProcessorChain(chain)
             .setEnableFloatOutput(false).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             .build()
+        return SoundTraceSink(sink, trace)
     }
 }
 
@@ -93,18 +96,24 @@ class MusicService : MediaSessionService() {
         val sourceFactory = DefaultMediaSourceFactory(this).setDataSourceFactory {
             MusicDataSource(upstream.createDataSource(), resolver, allowOffline = true)
         }
-        fun build(focus: Boolean): ExoPlayer = ExoPlayer.Builder(this, MusicRenderers(this, app.library))
-            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                .setBufferDurationsMs(12000,25000,900,2200).build())
-            .setMediaSourceFactory(sourceFactory)
-            .setAudioAttributes(AudioAttributes.DEFAULT, focus)
-            .setHandleAudioBecomingNoisy(true)
-            .setUsePlatformDiagnostics(false)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
+        // Never mix the preloaded or fading player's timestamps into the active track.
+        val traces = java.util.WeakHashMap<ExoPlayer, SoundTrace>()
+        fun build(focus: Boolean): ExoPlayer {
+            val renderers = MusicRenderers(this, app.library)
+            return ExoPlayer.Builder(this, renderers)
+                .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(12000,25000,900,2200).build())
+                .setMediaSourceFactory(sourceFactory)
+                .setAudioAttributes(AudioAttributes.DEFAULT, focus)
+                .setHandleAudioBecomingNoisy(true)
+                .setUsePlatformDiagnostics(false)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .build().also { traces[it] = renderers.trace }
+        }
 
         val library = app.library
         var active = build(true)
+        app.soundTrace = traces[active]
         val openApp = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, active).setSessionActivity(openApp).build()
@@ -167,6 +176,7 @@ class MusicService : MediaSessionService() {
         mixer = Crossfade(library, { build(false) }) { incoming ->
             active.removeListener(listener)
             active = incoming
+            app.soundTrace = traces[incoming]
             retried = null
             counted = false
             configure()
@@ -201,6 +211,7 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        (application as BrekayApp).soundTrace = null
         scope.cancel()
         mixer.reset()
         session.player.release()

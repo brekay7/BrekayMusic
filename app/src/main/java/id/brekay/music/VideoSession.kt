@@ -2,7 +2,9 @@
 
 package id.brekay.music
 
+import android.content.SharedPreferences
 import android.os.SystemClock
+import androidx.core.content.edit
 import androidx.compose.runtime.*
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -19,7 +21,9 @@ internal class VideoSession(
     val player: ExoPlayer,
     private val data: DataSource.Factory,
     start: Long,
-    private val audio: Playback? = null
+    private val audio: Playback? = null,
+    private val syncPrefs: SharedPreferences? = null,
+    private val recordingId: String? = audio?.song?.key
 ) : Player.Listener {
     var choices by mutableStateOf(emptyList<VideoVariant>())
         private set
@@ -51,6 +55,72 @@ internal class VideoSession(
     // Fixed for this decoder's lifetime. A stale callback after skip can never unmute it.
     val followingAudio = audio?.continuingAudio == true
     private var nextCorrection = 0L
+    private var syncKey: String? = null
+    var offsetMs by mutableLongStateOf(0L)
+        private set
+    var manual by mutableStateOf(false)
+        private set
+    var matched by mutableStateOf(false)
+        private set
+    var matching by mutableStateOf(false)
+        private set
+    var matchAttempt by mutableIntStateOf(0)
+        private set
+    val canAlign get() = followingAudio && syncKey != null
+    val captionTime get() = if (followingAudio) position + offsetMs else position
+    private fun imageTime() = captionTime.coerceAtLeast(0L)
+
+    private fun restoreSync(clip: ClipSound?) {
+        val pair = if (followingAudio && clip != null && recordingId != null && clip.id != recordingId)
+            "$recordingId/${clip.id}" else null
+        if (syncKey == pair) return
+        syncKey = pair
+        matched = pair != null && syncPrefs?.contains(pair) == true
+        manual = matched && syncPrefs?.getBoolean("manual/$pair", false) == true
+        offsetMs = if (matched) syncPrefs?.getLong(pair, 0L) ?: 0L else 0L
+    }
+
+    private fun applyOffset(value: Long, byUser: Boolean) {
+        val pair = syncKey ?: return
+        if (released || audio?.videoAudio(key) == null) return
+        manual = byUser
+        matched = true
+        offsetMs = value.coerceIn(-120_000L, 120_000L)
+        syncPrefs?.edit {
+            putLong(pair, offsetMs)
+            putBoolean("manual/$pair", byUser)
+        }
+        audioTime()?.let { position = it }
+        nextCorrection = SystemClock.elapsedRealtime() + 600
+        if (abs(imageTime() - player.currentPosition) > 40) player.seekTo(imageTime())
+        followClock()
+    }
+
+    fun nudge(deltaMs: Long) = applyOffset(offsetMs + deltaMs, true)
+
+    fun realign() {
+        val pair = syncKey ?: return
+        applyOffset(0, false)
+        syncPrefs?.edit {
+            remove(pair)
+            remove("manual/$pair")
+        }
+        matched = false
+        matchAttempt++
+    }
+
+    suspend fun align(clip: ClipSound, trace: () -> SoundTrace?) {
+        if (!canAlign || matched || error || released || clip.url == null) return
+        val attempt = matchAttempt
+        matching = true
+        try {
+            val difference = if (audioDuration > 0 && clip.durationMs > 0) clip.durationMs - audioDuration else 0
+            val result = findIntro(clip.url, data, difference, trace) ?: return
+            if (!manual && !released && !error && attempt == matchAttempt && selected?.clip == clip)
+                applyOffset(result, false)
+        } finally { matching = false }
+    }
+
     private fun audioTime() = audio?.videoStart(key)
     val pipReady get() = frame && requested && !error && !released
     val resumeAudio get() = requested && (!error || followingAudio)
@@ -93,10 +163,11 @@ internal class VideoSession(
         buffering = true
         error = false
         selected = variant
+        restoreSync(variant.clip)
         nextCorrection = 0L
         audioTime()?.let { position = it }
         player.volume = 0f
-        player.setMediaSource(variant.mediaSource(data, includeAudio = !followingAudio), position)
+        player.setMediaSource(variant.mediaSource(data, includeAudio = !followingAudio), imageTime())
         player.prepare()
         if (followingAudio) followClock() else player.playWhenReady = requested
     }
@@ -137,19 +208,20 @@ internal class VideoSession(
     private fun followClock() {
         val source = audio?.videoAudio(key) ?: return
         position = source.currentPosition.coerceAtLeast(0L)
+        if (source.duration > 0 && duration != source.duration) duration = source.duration
         requested = source.playWhenReady && source.playbackState != Player.STATE_ENDED && source.playerError == null
         speed = source.playbackParameters.speed
         if (selected == null || error) return
-        val run = requested && source.playbackState == Player.STATE_READY &&
+        val run = requested && captionTime >= 0 && source.playbackState == Player.STATE_READY &&
             source.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
         if (player.playWhenReady != run) player.playWhenReady = run
         if (!frame || player.playbackState != Player.STATE_READY) return
-        val drift = position - player.currentPosition
+        val drift = imageTime() - player.currentPosition
         val now = SystemClock.elapsedRealtime()
         val correction = when {
             abs(drift) > 550 && now >= nextCorrection -> {
                 nextCorrection = now + 2000
-                player.seekTo(position)
+                player.seekTo(imageTime())
                 1f
             }
             run && abs(drift) > 85 -> if (drift > 0) 1.06f else .94f
@@ -179,7 +251,7 @@ internal class VideoSession(
             requested = player.playWhenReady
         buffering = player.playbackState == Player.STATE_BUFFERING
         playing = player.isPlaying
-        if (player.duration > 0) duration = player.duration
+        if (player.duration > 0) duration = if (followingAudio && audioDuration > 0) audioDuration else player.duration
         if (followingAudio && player.playbackState == Player.STATE_READY && frame) followClock()
         if (frame && !followingAudio) tick()
     }
@@ -198,7 +270,7 @@ internal class VideoSession(
             audio.seek(position)
             nextCorrection = SystemClock.elapsedRealtime() + 1000
         }
-        player.seekTo(position)
+        player.seekTo(imageTime())
     }
 
     fun transport(play: Boolean) {

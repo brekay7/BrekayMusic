@@ -89,7 +89,8 @@ class PlaybackStartTest {
         val factory = DefaultMediaSourceFactory(ctx).setDataSourceFactory {
             MusicDataSource(upstream.createDataSource(), resolver, allowOffline = true)
         }
-        val player = ExoPlayer.Builder(ctx, MusicRenderers(ctx, library)).setMediaSourceFactory(factory)
+        val renderer = MusicRenderers(ctx, library)
+        val player = ExoPlayer.Builder(ctx, renderer).setMediaSourceFactory(factory)
             .setUsePlatformDiagnostics(false).build()
         val audio = ByteArrayOutputStream()
         val listener = ShadowAudioTrack.OnAudioDataWrittenListener { _, bytes, _ -> audio.write(bytes) }
@@ -108,6 +109,9 @@ class PlaybackStartTest {
             player.playerError?.let { throw it }
             assertTrue("No audio reached AudioTrack, state ${player.playbackState}",
                 audio.toByteArray().any { it.toInt() != 0 })
+            val samples = renderer.trace.snapshot()
+            assertTrue("No levels for the song clock", samples.isNotEmpty())
+            assertTrue("Unexpected media origin: ${samples.first().ms}", samples.first().ms in 0L..100L)
             if (offline) {
                 assertEquals(0, calls.get())
                 assertEquals(0, fixtures.requests)

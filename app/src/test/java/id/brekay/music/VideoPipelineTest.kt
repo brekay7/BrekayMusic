@@ -30,6 +30,10 @@ class VideoPipelineTest {
         val song = Song("Tijd Loopt", "Fresku", "", "VWySSadZhXs", 242L)
         for (item in listOf(song, song.copy(podcast = true))) {
             val tracks = source.clips(item)
+            val sound = requireNotNull(tracks.first().clip)
+            assertEquals(item.videoId, sound.id)
+            assertTrue(sound.url.orEmpty().contains("itag=140"))
+            assertTrue(tracks.all { it.clip == sound })
             val subtitles = tracks.first().captions
             assertTrue(subtitles.single().automatic)
             assertTrue(subtitles.single().url.contains("fmt=vtt"))

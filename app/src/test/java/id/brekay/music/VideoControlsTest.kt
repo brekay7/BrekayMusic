@@ -5,7 +5,11 @@ package id.brekay.music
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.test.*
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSource
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
@@ -34,6 +38,49 @@ class VideoControlsTest {
         ui.onNodeWithContentDescription("Maju 10 detik").performClick()
         ui.mainClock.advanceTimeBy(700)
         ui.runOnIdle { assertEquals(listOf(-1 to true, 1 to true, 1 to false), commands) }
+    }
+
+    @Test fun manualSyncMovesOnlyTheVideoAndCanReturnToAutomatic() {
+        val playback = Playback()
+        val audio = ui.runOnIdle {
+            videoDecoder(app).also {
+                it.setMediaItem(Song("Sound check", "Lab", "pop", seconds = 180).mediaItem(), 10_000)
+                it.play()
+                playback.bind(it)
+                playback.showVideo()
+            }
+        }
+        val video = ui.runOnIdle {
+            val frames = VideoHandoffTest.Frames(videoDecoder(app))
+            val data = DataSource.Factory { ByteArrayDataSource(byteArrayOf(0)) }
+            VideoSession(frames, data, 10_000, playback).apply {
+                load(listOf(VideoVariant(480, "memory://test", clip = ClipSound("alternate", null, 180000))), 480)
+            }
+        }
+        try {
+            val panel = mutableStateOf(VideoPanel.MAIN)
+            val focus = FocusRequester()
+            ui.setContent {
+                VideoSettings(video, panel.value, focus, emptyList(), null, {}) { if (it != null) panel.value = it }
+            }
+            ui.onNodeWithContentDescription("Sinkronisasi video").performClick()
+            ui.onNodeWithContentDescription("Geser gambar +1,00 detik").performClick()
+            ui.onNodeWithContentDescription("Geser gambar -0,10 detik").performClick()
+            ui.onNodeWithText("Manual").assertIsDisplayed()
+            ui.runOnIdle {
+                assertEquals(10_900L, video.player.currentPosition)
+                assertEquals(10_000L, audio.currentPosition)
+                assertTrue(audio.playWhenReady)
+            }
+            ui.onNodeWithContentDescription("Cocokkan otomatis").performClick()
+            ui.runOnIdle {
+                assertEquals(0L, video.offsetMs)
+                assertFalse(video.manual)
+                assertTrue(audio.playWhenReady)
+            }
+        } finally {
+            ui.runOnIdle { video.release(); playback.unbind(); audio.release() }
+        }
     }
 
     @Test fun failedVideoKeepsChannelAndRetryInsidePhonePlayer() {

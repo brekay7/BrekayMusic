@@ -23,8 +23,10 @@ import org.schabi.newpipe.extractor.stream.Stream
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
+internal data class ClipSound(val id: String, val url: String?, val durationMs: Long)
+
 internal data class VideoVariant(val height: Int, val video: String, val audio: String? = null,
-    val captions: List<CaptionTrack> = emptyList())
+    val captions: List<CaptionTrack> = emptyList(), val clip: ClipSound? = null)
 
 private val videoIdPattern = Regex("[A-Za-z0-9_-]{11}")
 
@@ -50,12 +52,14 @@ internal fun videoVariants(id: String): List<VideoVariant> {
     val original = sounds.filter { it.audioTrackType == AudioTrackType.ORIGINAL || it.audioTrackType == null }
         .ifEmpty { sounds }
     val sound = original.firstOrNull { it.itag == 140 } ?: original.firstOrNull()
+    val length = runCatching { extractor.length.coerceAtLeast(0L) * 1000 }.getOrDefault(0L)
+    val clip = ClipSound(id, sound?.content, length)
     return (extractor.videoStreams + extractor.videoOnlyStreams).asSequence()
         .filter { it.progressive() && (!it.isVideoOnly() || sound != null) }
         .sortedBy { if (!it.isVideoOnly()) 0 else if (it.codec.orEmpty().startsWith("avc")) 1 else 2 }
         .map { stream ->
             val height = stream.height.takeIf { it > 0 } ?: stream.getResolution().takeWhile(Char::isDigit).toIntOrNull() ?: 0
-            VideoVariant(height, stream.content, if (stream.isVideoOnly()) sound?.content else null, captions)
+            VideoVariant(height, stream.content, if (stream.isVideoOnly()) sound?.content else null, captions, clip)
         }.filter { it.height in 144..1080 }.distinctBy { it.video }.toList()
 }
 

@@ -33,6 +33,8 @@ internal data class AudioChoices(val id: String, val variants: List<AudioVariant
 
 internal class StreamResolver(private val source: MusicSource, val library: Library) {
     private val cache = LruCache<Pair<String, AudioQuality>, AudioChoices>(32)
+    fun activeId(song: Song): String = cache.get(song.key to library.quality)?.id ?: song.key
+
     fun invalidate() = cache.evictAll()
     fun invalidate(song: Song) {
         forgetMatch(song)

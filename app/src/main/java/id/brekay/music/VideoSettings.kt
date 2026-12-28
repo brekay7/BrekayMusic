@@ -13,7 +13,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 internal enum class VideoPanel(val title: String) {
-    MAIN("Setelan video"), QUALITY("Kualitas video"), RATE("Kecepatan video"), TEXT("Takarir")
+    MAIN("Setelan video"), QUALITY("Kualitas video"), RATE("Kecepatan video"), TEXT("Takarir"), SYNC("Sinkronisasi video")
+}
+
+internal fun syncLabel(ms: Long): String {
+    val value = java.lang.String.format(java.util.Locale.US, "%+.2f", ms / 1000.0).replace('.', ',')
+    return if (ms == 0L) "0 detik" else "$value detik"
 }
 
 internal fun speedLabel(speed: Float) = speed.toString().removeSuffix(".0") + "×"
@@ -36,6 +41,8 @@ internal fun VideoSettings(state: VideoSession, panel: VideoPanel, focus: FocusR
                         SettingChoice(VideoPanel.QUALITY.title, state.selected?.let { "${it.height}p" } ?: "Memuat…",
                             enabled = variants.isNotEmpty()) { open(VideoPanel.QUALITY) }
                         SettingChoice(VideoPanel.RATE.title, speedLabel(state.speed)) { open(VideoPanel.RATE) }
+                        if (state.canAlign) SettingChoice(VideoPanel.SYNC.title,
+                            if (state.matching) "Mencocokkan…" else syncLabel(state.offsetMs)) { open(VideoPanel.SYNC) }
                         SettingChoice("Takarir", current?.label ?: if (tracks.isEmpty()) "Tidak tersedia" else "Nonaktif",
                             enabled = tracks.isNotEmpty()) { open(VideoPanel.TEXT) }
                     }
@@ -51,6 +58,33 @@ internal fun VideoSettings(state: VideoSession, panel: VideoPanel, focus: FocusR
                             state.rate(index - videoRates.indexOf(state.speed))
                             open(null)
                         }
+                    }
+                    VideoPanel.SYNC -> {
+                        val status = when {
+                            state.manual -> "Manual"
+                            state.matching -> "Mencocokkan…"
+                            state.matched -> "Otomatis"
+                            else -> "Belum cocok"
+                        }
+                        SettingChoice("Cocokkan otomatis", status, enabled = !state.matching) { state.realign() }
+                        Label("Posisi gambar  ·  " + syncLabel(state.offsetMs), 13, Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                        Row {
+                            for (step in listOf(-1000L, -100L, 100L, 1000L)) {
+                                Box(Modifier.weight(1f).heightIn(min = 44.dp).tvFocus()
+                                    .semantics { contentDescription = "Geser gambar " + syncLabel(step) }
+                                    .clickable { state.nudge(step) }, Alignment.Center) {
+                                    Label(when (step) {
+                                        -1000L -> "−1 dtk"
+                                        -100L -> "−0,1"
+                                        100L -> "+0,1"
+                                        else -> "+1 dtk"
+                                    }, 13, Heavy, White)
+                                }
+                            }
+                        }
+                        Label("Jika gambar terlambat, tekan +. Jika terlalu cepat, tekan −.", 12, color = Grey,
+                            modifier = Modifier.padding(horizontal = 10.dp), lines = 2)
                     }
                     VideoPanel.TEXT -> {
                         SettingChoice("Nonaktif", active = current == null) { choose(null); open(null) }
