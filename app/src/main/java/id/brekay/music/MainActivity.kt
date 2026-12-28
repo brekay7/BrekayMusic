@@ -34,7 +34,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        (application as BrekayApp).visible = true
         updates.checkNow()
+    }
+
+    override fun onStop() {
+        (application as BrekayApp).visible = false
+        super.onStop()
     }
 
     private val model: MusicModel by viewModels()

@@ -78,8 +78,11 @@ internal fun YoutubeMusicSource.clips(song: Song): List<VideoVariant> {
     return if (matched in ids) emptyList() else videoVariants(matched)
 }
 
-internal fun orderedVideo(options: List<VideoVariant>, target: Int): List<VideoVariant> =
-    options.sortedWith(compareBy<VideoVariant> { abs(it.height - target) }.thenBy { it.height })
+internal fun videoTarget() = if (BuildConfig.TV) 720 else 480
+
+internal fun orderedVideo(options: List<VideoVariant>, target: Int, videoOnly: Boolean = false): List<VideoVariant> =
+    options.sortedWith(compareBy<VideoVariant> { abs(it.height - target) }.thenBy { it.height }
+        .thenBy { videoOnly && it.audio == null })
 
 private val videoClient by lazy {
     client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
@@ -96,10 +99,10 @@ internal fun VideoVariant.mediaSource(data: DataSource.Factory, includeAudio: Bo
     return if (!includeAudio || audio == null) track(video) else MergingMediaSource(true, true, track(video), track(audio))
 }
 
-internal fun videoDecoder(context: Context): ExoPlayer =
+internal fun videoDecoder(context: Context, warmed: Boolean = false): ExoPlayer =
     ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
         .setAudioAttributes(AudioAttributes.DEFAULT, true)
         .setHandleAudioBecomingNoisy(true)
         .setUsePlatformDiagnostics(false)
-        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(4500, 14000, 750, 1500).build())
+        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(4500, 14000, if (warmed) 250 else 750, 1500).build())
         .build()

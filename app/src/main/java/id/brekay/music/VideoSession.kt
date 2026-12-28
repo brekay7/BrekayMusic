@@ -151,11 +151,12 @@ internal class VideoSession(
             player.volume = 0f
             speed = audio?.videoAudio(key)?.playbackParameters?.speed ?: 1f
         }
+        if (followingAudio) preparation?.video?.attach()
         player.addListener(this)
     }
 
     fun load(options: List<VideoVariant>, target: Int) {
-        choices = orderedVideo(options, target)
+        choices = orderedVideo(options, target, videoOnly = followingAudio)
         if (choices.isEmpty()) unavailable() else select(choices.first())
     }
 
@@ -170,7 +171,8 @@ internal class VideoSession(
         nextCorrection = 0L
         audioTime()?.let { position = it }
         player.volume = 0f
-        player.setMediaSource(variant.mediaSource(data, includeAudio = !followingAudio), imageTime())
+        val input = if (followingAudio) preparation?.video?.playback(variant, data) ?: data else data
+        player.setMediaSource(variant.mediaSource(input, includeAudio = !followingAudio), imageTime())
         player.prepare()
         if (followingAudio) followClock() else player.playWhenReady = requested
     }
@@ -305,6 +307,7 @@ internal class VideoSession(
         if (released) return
         tick()
         released = true
+        if (followingAudio) preparation?.video?.detach()
         player.removeListener(this)
         player.release()
     }

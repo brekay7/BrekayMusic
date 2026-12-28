@@ -109,7 +109,8 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
             app.videoPreparation?.ticket(song, recording) else null
     }
     val state = remember(song, attempt, owner) {
-        VideoSession(videoDecoder(app), app.videoData(), offset, playback, app.videoSync, recording, preparation)
+        VideoSession(videoDecoder(app, preparation?.video?.ready == true), app.videoData(),
+            offset, playback, app.videoSync, recording, preparation)
     }
     val clip = state.selected?.clip
     LaunchedEffect(state, clip, state.matchAttempt, state.manual, state.error) {
@@ -229,6 +230,12 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
     LaunchedEffect(state.error) { if (state.error) panel = null }
     var interaction by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf(false) }
+    val waiting = state.requested && (!state.frame || state.buffering)
+    var showSpinner by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (waiting) delay(220)
+        showSpinner = waiting
+    }
     val controls = !mini && (panel != null || visible || !state.playing || dragging || state.error || state.buffering || !state.frame)
     LaunchedEffect(mini) { if (mini) { panel = null; message = null; dragging = false } }
     val focus = remember { FocusRequester() }
@@ -350,7 +357,7 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
                             reveal()
                             state.transport(!state.requested)
                         }, Alignment.Center) {
-                        if (state.requested && (!state.frame || state.buffering))
+                        if (waiting && showSpinner)
                             CircularProgressIndicator(Modifier.size(43.dp), color = Accent, strokeWidth = 2.dp)
                         Glyph(if (state.requested) R.drawable.ic_pause else R.drawable.ic_play_arrow,
                             if (state.requested) "Jeda video" else "Putar video", 32)

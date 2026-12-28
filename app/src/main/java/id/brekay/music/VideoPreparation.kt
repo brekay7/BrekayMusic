@@ -37,7 +37,8 @@ internal class VideoPreparation(
     private val prefs: SharedPreferences,
     private val load: (Song) -> List<VideoVariant>,
     private val measure: suspend (url: String, durationDelta: Long) -> Long?,
-    private val now: () -> Long = SystemClock::elapsedRealtime
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+    private val preload: (() -> VideoPreload)? = null
 ) {
     private var current: Ticket? = null
 
@@ -46,7 +47,8 @@ internal class VideoPreparation(
         val recordingId: String,
         val created: Long,
         private val options: Deferred<List<VideoVariant>>,
-        private val offset: Deferred<Long?>
+        private val offset: Deferred<Long?>,
+        val video: VideoPreload?
     ) {
         // A service-side cancellation (skip or data saver) is not a cancellation of the UI.
         private suspend fun <T> Deferred<T>.result(): T? = try {
@@ -66,6 +68,7 @@ internal class VideoPreparation(
             offset.cancel()
         }
         fun cancel() {
+            video?.stop()
             cancelMatch()
             options.cancel()
         }
@@ -73,6 +76,10 @@ internal class VideoPreparation(
 
     fun ticket(song: Song, id: String): Ticket? = current?.takeIf {
         it.songKey == song.key && it.recordingId == id && now() - it.created < 15 * 60_000L
+    }
+
+    fun releaseVideoMemory() {
+        current?.video?.stop()
     }
 
     fun clear() {
@@ -102,6 +109,8 @@ internal class VideoPreparation(
             if (!prefs.contains(pair)) prefs.edit { putLong(pair, result) }
             prefs.getLong(pair, result)
         }
-        current = Ticket(song.key, recordingId, now(), options, offset)
+        val ticket = Ticket(song.key, recordingId, now(), options, offset, preload?.invoke())
+        current = ticket
+        ticket.video?.start(scope, ticket, prefs)
     }
 }

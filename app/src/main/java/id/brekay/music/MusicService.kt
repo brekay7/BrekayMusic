@@ -2,7 +2,10 @@
 
 package id.brekay.music
 
+import android.app.ActivityManager
 import android.app.Application
+import android.net.ConnectivityManager
+import android.os.PowerManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.Context
@@ -40,6 +43,15 @@ class BrekayApp : Application() {
     @Volatile internal var soundTrace: SoundTrace? = null
     internal val videoSync by lazy { getSharedPreferences("video_sync", MODE_PRIVATE) }
     internal var videoPreparation: VideoPreparation? = null
+    internal var visible = false
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+            videoPreparation?.releaseVideoMemory()
+    }
     val library by lazy { Library(this) }
     val source by lazy { YoutubeMusicSource() }
     internal val resolver by lazy { StreamResolver(source, library) }
@@ -114,11 +126,22 @@ class MusicService : MediaSessionService() {
         }
 
         val library = app.library
-        val preparation = VideoPreparation(scope, app.videoSync, app.source::clips,
-            measure = { url, delta -> findIntro(url, app.videoData(), delta) { app.soundTrace } })
-        app.videoPreparation = preparation
         var active = build(true)
         app.soundTrace = traces[active]
+        val lowRam = getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+        val network = getSystemService(ConnectivityManager::class.java)
+        val power = getSystemService(PowerManager::class.java)
+        val preparation = VideoPreparation(scope, app.videoSync, app.source::clips,
+            measure = { url, delta -> findIntro(url, app.videoData(), delta) { app.soundTrace } },
+            preload = {
+                VideoPreload(app.videoData(), lowRam,
+                    metered = { network?.isActiveNetworkMetered != false },
+                    visible = { app.visible },
+                    songPosition = {
+                        if (power?.isInteractive == false || library.dataSaver) null else preloadPosition(active)
+                    })
+            })
+        app.videoPreparation = preparation
         val openApp = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, active).setSessionActivity(openApp).build()
