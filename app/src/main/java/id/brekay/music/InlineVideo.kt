@@ -107,7 +107,7 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
     fun save() {
         state.tick()
         offset = state.position
-        if (playback.song?.key == song.key && !playback.playing && state.frame) playback.seek(offset)
+        if (!state.followingAudio && playback.song?.key == song.key && !playback.playing && state.frame) playback.seek(offset)
     }
     fun leave(resume: Boolean) {
         state.returnToAudio(resume)
@@ -152,7 +152,7 @@ internal fun rememberCoverVideo(song: Song, playback: Playback, library: Library
             if (state.requested && (!state.frame || state.buffering)) state.unavailable()
         }
     }
-    var counted by remember(song.key) { mutableStateOf(state.followingAudio && playback.playing && !playback.loading) }
+    var counted by remember(song.key) { mutableStateOf(state.followingAudio) }
     LaunchedEffect(state, state.playing, state.frame) {
         if (state.playing && state.frame && !counted) {
             counted = true
@@ -281,7 +281,7 @@ private fun VideoSurface(state: VideoSession, modifier: Modifier, full: Boolean,
         if (state.error) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Label("Video belum bisa diputar", 15, Heavy)
-                if (state.followingAudio) Label("Audio tetap diputar", 12, color = Grey)
+                if (state.followingAudio && state.requested) Label("Audio tetap diputar", 12, color = Grey)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.focusRequester(focus), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvButton("Coba lagi", click = retry)

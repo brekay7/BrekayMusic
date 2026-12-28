@@ -2,13 +2,16 @@
 
 package id.brekay.music
 
+import android.os.SystemClock
 import androidx.compose.runtime.*
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import kotlin.math.abs
 
 internal val videoRates = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
@@ -45,16 +48,19 @@ internal class VideoSession(
     private var count = 0
     private var released = false
     private val key = audio?.videoKey
-    private var corrected = false
-    val followingAudio get() = audio?.continuingAudio == true && audio.videoKey == key
+    // Fixed for this decoder's lifetime. A stale callback after skip can never unmute it.
+    val followingAudio = audio?.continuingAudio == true
+    private var nextCorrection = 0L
     private fun audioTime() = audio?.videoStart(key)
-    val pipReady get() = frame && requested && !followingAudio && !error && !released
+    val pipReady get() = frame && requested && !error && !released
     val resumeAudio get() = requested && (!error || followingAudio)
 
     fun returnToAudio(resume: Boolean = resumeAudio) {
         if (released || audio == null || key == null || audio.videoKey != key || audio.song?.key != key) return
         tick()
-        if (!followingAudio) {
+        if (followingAudio) {
+            player.pause()
+        } else {
             transport(false)
             if (frame) audio.seek(position)
             // Give up focus before resuming the background player.
@@ -63,7 +69,17 @@ internal class VideoSession(
         audio.stopVideo(resume)
     }
 
-    init { player.addListener(this) }
+    init {
+        if (followingAudio) {
+            player.setAudioAttributes(AudioAttributes.DEFAULT, false)
+            player.setHandleAudioBecomingNoisy(false)
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            player.volume = 0f
+            speed = audio?.videoAudio(key)?.playbackParameters?.speed ?: 1f
+        }
+        player.addListener(this)
+    }
 
     fun load(options: List<VideoVariant>, target: Int) {
         choices = orderedVideo(options, target)
@@ -77,18 +93,18 @@ internal class VideoSession(
         buffering = true
         error = false
         selected = variant
-        corrected = false
+        nextCorrection = 0L
         audioTime()?.let { position = it }
         player.volume = 0f
-        player.setMediaSource(variant.mediaSource(data), position)
+        player.setMediaSource(variant.mediaSource(data, includeAudio = !followingAudio), position)
         player.prepare()
-        // A paused, muted ExoPlayer can render its first frame without stealing audio focus.
-        player.playWhenReady = requested && !followingAudio
+        if (followingAudio) followClock() else player.playWhenReady = requested
     }
 
     fun unavailable() {
         if (released || error) return
-        if (frame) tick()
+        if (frame && !followingAudio) tick()
+        frame = false
         player.stop()
         val last = selected
         if (last != null) failed += last
@@ -113,29 +129,34 @@ internal class VideoSession(
         if (released || error || selected == null) return
         frame = true
         count = 0
-        if (!followingAudio) player.volume = 1f else tryHandoff()
+        if (followingAudio) followClock() else player.volume = 1f
     }
 
-    private fun tryHandoff() {
-        if (!frame || !requested || !followingAudio || player.playbackState != Player.STATE_READY) return
-        if (!player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) ||
-            !player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) return
-        val at = audioTime() ?: return
-        if (player.duration > 0 && at >= player.duration) {
-            unavailable()
-            return
+    // The service owns time, speed, audio focus and all audible output. Move only
+    // the image to catch up after a slow network, a remote seek or skipped silence.
+    private fun followClock() {
+        val source = audio?.videoAudio(key) ?: return
+        position = source.currentPosition.coerceAtLeast(0L)
+        requested = source.playWhenReady && source.playbackState != Player.STATE_ENDED && source.playerError == null
+        speed = source.playbackParameters.speed
+        if (selected == null || error) return
+        val run = requested && source.playbackState == Player.STATE_READY &&
+            source.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        if (player.playWhenReady != run) player.playWhenReady = run
+        if (!frame || player.playbackState != Player.STATE_READY) return
+        val drift = position - player.currentPosition
+        val now = SystemClock.elapsedRealtime()
+        val correction = when {
+            abs(drift) > 550 && now >= nextCorrection -> {
+                nextCorrection = now + 2000
+                player.seekTo(position)
+                1f
+            }
+            run && abs(drift) > 85 -> if (drift > 0) 1.06f else .94f
+            else -> 1f
         }
-        // One bounded correction for time spent fetching and buffering the clip.
-        if (!corrected && kotlin.math.abs(at - player.currentPosition) > 250) {
-            corrected = true
-            position = at
-            frame = false
-            player.seekTo(at)
-            return
-        }
-        if (audio?.handOverAudio(key) != true) return
-        player.volume = 1f
-        player.play()
+        val rate = speed * correction
+        if (abs(player.playbackParameters.speed - rate) > .001f) player.setPlaybackSpeed(rate)
     }
 
     override fun onPlayerError(error: PlaybackException) = unavailable()
@@ -144,15 +165,14 @@ internal class VideoSession(
         if (released || error || selected == null) return
         if (player.playbackState == Player.STATE_READY &&
             (!player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) ||
-                !player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO))) {
+                (!followingAudio && !player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO)))) {
             unavailable()
             return
         }
         if (followingAudio && player.playbackState == Player.STATE_ENDED) {
-            unavailable()
+            if (frame) returnToAudio() else unavailable()
             return
         }
-        tryHandoff()
         if (player.playbackState == Player.STATE_ENDED) requested = false
         if (!followingAudio && events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED) &&
             player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED)
@@ -160,17 +180,24 @@ internal class VideoSession(
         buffering = player.playbackState == Player.STATE_BUFFERING
         playing = player.isPlaying
         if (player.duration > 0) duration = player.duration
-        if (frame) tick()
+        if (followingAudio && player.playbackState == Player.STATE_READY && frame) followClock()
+        if (frame && !followingAudio) tick()
     }
 
     fun tick() {
-        if (!released) position = audioTime() ?: if (frame) player.currentPosition.coerceAtLeast(0L) else position
+        if (released) return
+        if (followingAudio) followClock()
+        else if (frame) position = player.currentPosition.coerceAtLeast(0L)
     }
 
     fun seek(target: Long) {
         if (duration <= 0 || released) return
         position = target.coerceIn(0L, duration)
-        if (followingAudio) audio?.seek(position)
+        if (followingAudio) {
+            if (audio?.videoAudio(key) == null) return
+            audio.seek(position)
+            nextCorrection = SystemClock.elapsedRealtime() + 1000
+        }
         player.seekTo(position)
     }
 
@@ -178,12 +205,11 @@ internal class VideoSession(
         if (released) return
         requested = play
         if (followingAudio) {
-            if (play) return
-            position = audioTime() ?: position
-            if (audio?.handOverAudio(key) == true && selected != null && !error) {
-                player.seekTo(position)
-                player.volume = 1f
-            }
+            val source = audio?.videoAudio(key) ?: return
+            if (play && source.playbackState == Player.STATE_ENDED) source.seekTo(0L)
+            if (source.playWhenReady != play) source.playWhenReady = play
+            followClock()
+            return
         }
         if (play && player.playbackState == Player.STATE_ENDED) seek(0)
         player.playWhenReady = play && selected != null && !error
@@ -192,6 +218,7 @@ internal class VideoSession(
     fun rate(step: Int) {
         val index = (videoRates.indexOf(speed) + step).coerceIn(videoRates.indices)
         speed = videoRates[index]
+        if (followingAudio) audio?.videoAudio(key)?.setPlaybackSpeed(speed)
         player.setPlaybackSpeed(speed)
     }
 

@@ -34,6 +34,7 @@ class VideoTest {
     @Test fun onlyCombineSeparateTracksAndPreferSuitableSize() {
         assertTrue(sd.mediaSource(local) is ProgressiveMediaSource)
         assertTrue(hd.mediaSource(local) is MergingMediaSource)
+        assertTrue(hd.mediaSource(local, includeAudio = false) is ProgressiveMediaSource)
         assertEquals(sd, orderedVideo(listOf(hd, sd), 480).first())
         assertEquals(hd, orderedVideo(listOf(sd, hd), 720).first())
     }

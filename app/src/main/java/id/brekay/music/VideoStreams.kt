@@ -86,10 +86,10 @@ internal fun BrekayApp.videoData(): DataSource.Factory =
         resolver.request(spec, AudioVariant(spec.uri.toString(), 0, 0))
     }
 
-internal fun VideoVariant.mediaSource(data: DataSource.Factory): MediaSource {
+internal fun VideoVariant.mediaSource(data: DataSource.Factory, includeAudio: Boolean = true): MediaSource {
     val factory = ProgressiveMediaSource.Factory(data)
     fun track(url: String) = factory.createMediaSource(MediaItem.fromUri(url))
-    return if (audio == null) track(video) else MergingMediaSource(true, true, track(video), track(audio))
+    return if (!includeAudio || audio == null) track(video) else MergingMediaSource(true, true, track(video), track(audio))
 }
 
 internal fun videoDecoder(context: Context): ExoPlayer =

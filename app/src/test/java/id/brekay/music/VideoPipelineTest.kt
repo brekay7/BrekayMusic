@@ -44,11 +44,14 @@ class VideoPipelineTest {
     @Test fun separateFilesHaveBothTracksAfterMerge() =
         checkTracks(VideoVariant(720, "bars-video.mp4", "bars-audio.m4a"))
 
-    private fun checkTracks(variant: VideoVariant) {
+    @Test fun sharedPlaybackNeverRequestsASecondAudioStream() =
+        checkTracks(VideoVariant(720, "bars-video.mp4", "missing-audio.m4a"), includeAudio = false)
+
+    private fun checkTracks(variant: VideoVariant, includeAudio: Boolean = true) {
         val data = DataSource.Factory {
             ByteArrayDataSource { uri -> requireNotNull(javaClass.getResource("/$uri")).readBytes() }
         }
-        val source = variant.mediaSource(data)
+        val source = variant.mediaSource(data, includeAudio)
         var timeline: Timeline? = null
         val caller = MediaSource.MediaSourceCaller { _, next -> timeline = next }
         source.prepareSource(caller, null, PlayerId.UNSET)
@@ -76,7 +79,9 @@ class VideoPipelineTest {
                 await { period.maybeThrowPrepareError(); prepared }
                 val groups = period.trackGroups
                 val types = (0 until groups.length).map { groups[it].type }.toSet()
-                assertEquals(setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO), types)
+                val expected = if (includeAudio) setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+                    else setOf(C.TRACK_TYPE_VIDEO)
+                assertEquals(expected, types)
             } finally { source.releasePeriod(period) }
         } finally { source.releaseSource(caller) }
     }

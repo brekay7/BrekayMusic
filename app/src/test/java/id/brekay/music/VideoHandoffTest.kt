@@ -3,7 +3,9 @@
 package id.brekay.music
 
 import androidx.media3.common.C
+import androidx.media3.common.FlagSet
 import androidx.media3.common.Format
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
@@ -26,7 +28,7 @@ class VideoHandoffTest {
     private val app get() = ApplicationProvider.getApplicationContext<BrekayApp>()
     private val data = DataSource.Factory { ByteArrayDataSource(byteArrayOf(1, 2, 3)) }
 
-    // Simulate a slow decoder, including the second first-frame callback after a seek.
+    // A slow video decoder can deliver frames well after the sound has progressed.
     internal class Frames(base: ExoPlayer) : ExoPlayer by base {
         var time = 0L
         var ready = false
@@ -36,7 +38,9 @@ class VideoHandoffTest {
         override fun prepare() = Unit
         override fun setMediaSource(source: MediaSource, startPositionMs: Long) { time = startPositionMs }
         override fun seekTo(positionMs: Long) { time = positionMs }
-        override fun getCurrentTracks() = Tracks(listOf(MimeTypes.VIDEO_H264, MimeTypes.AUDIO_AAC).map {
+        override fun getCurrentTracks() = Tracks(listOf(MimeTypes.VIDEO_H264, MimeTypes.AUDIO_AAC)
+            .filterNot { it == MimeTypes.AUDIO_AAC && C.TRACK_TYPE_AUDIO in trackSelectionParameters.disabledTrackTypes }
+            .map {
             Tracks.Group(TrackGroup(Format.Builder().setSampleMimeType(it).build()), false,
                 intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(true))
         })
@@ -49,7 +53,13 @@ class VideoHandoffTest {
         val playback = Playback()
         audio.setMediaItems(listOf(song.mediaItem()), 0, 10_000L)
         audio.play()
-        playback.bind(audio)
+        // Advance the service clock explicitly, without playing media from the network.
+        playback.bind(object : ForwardingPlayer(audio) {
+            override fun getPlaybackState() = Player.STATE_READY
+            override fun stop() = error("Switching modes must never stop the service")
+            override fun prepare() = error("Switching modes must never restart audio")
+            override fun pause() = error("Switching modes must never pause audio")
+        })
         playback.showVideo()
         val frames = Frames(videoDecoder(app))
         val video = VideoSession(frames, data, playback.position, playback)
@@ -65,36 +75,101 @@ class VideoHandoffTest {
         }
     }
 
-    @Test fun audioContinuesThroughLoadThenVideoAndBackgroundUseLatestPosition() {
+    private fun ready(video: VideoSession, frames: Frames) {
+        frames.ready = true
+        video.onRenderedFirstFrame()
+        video.onEvents(frames, Player.Events(FlagSet.Builder().add(Player.EVENT_PLAYBACK_STATE_CHANGED).build()))
+        assertFalse(video.error)
+    }
+
+    @Test fun sameAudioSurvivesFirstFrameBufferingQualityAndReturnToCover() {
         for (podcast in listOf(false, true)) runSwitch(podcast) { audio, playback, video, frames ->
+            val sd = VideoVariant(360, "memory://local")
+            val hd = VideoVariant(720, "memory://hd", "memory://separate-audio")
             audio.seekTo(14_000)
-            video.load(listOf(VideoVariant(360, "memory://local")), 360)
+            video.load(listOf(sd, hd), 360)
             assertEquals(14_000L, frames.time)
             assertTrue(audio.playWhenReady)
-            assertFalse(frames.playWhenReady)
+            assertTrue(C.TRACK_TYPE_AUDIO in frames.trackSelectionParameters.disabledTrackTypes)
             video.onRenderedFirstFrame()
             assertTrue(audio.playWhenReady)
             audio.seekTo(16_000)
-            frames.ready = true
-            video.onRenderedFirstFrame()
+            ready(video, frames)
             assertEquals(16_000L, frames.time)
             assertTrue(audio.playWhenReady)
-            assertFalse(frames.playWhenReady)
-            video.onRenderedFirstFrame()
-            assertFalse(audio.playWhenReady)
             assertTrue(frames.playWhenReady)
-            assertEquals(1f, frames.volume, 0f)
-            assertFalse(video.followingAudio)
+            assertEquals(0f, frames.volume, 0f)
+            assertTrue(video.followingAudio)
+
+            frames.ready = false
+            audio.seekTo(29_000)
+            video.tick()
+            assertEquals(29_000L, video.position)
+            video.select(hd)
+            assertEquals(29_000L, frames.time)
+            assertTrue(audio.playWhenReady)
+            ready(video, frames)
+            assertEquals(0f, frames.volume, 0f)
+            assertTrue(audio.playWhenReady)
+
             frames.time = 58_900
+            audio.seekTo(59_000)
             video.returnToAudio()
             assertNull(playback.videoKey)
             assertFalse(frames.playWhenReady)
             assertTrue(audio.playWhenReady)
-            assertEquals(58_900L, audio.currentPosition)
-            assertTrue(keepAudioRunning(audio))
+            assertEquals(59_000L, audio.currentPosition)
             video.returnToAudio(false)
             assertTrue(audio.playWhenReady)
         }
+    }
+
+    @Test fun sharedControlsAndMediaButtonsFollowTheService() = runSwitch(true) { audio, playback, video, frames ->
+        video.load(listOf(VideoVariant(360, "memory://local")), 360)
+        ready(video, frames)
+        audio.pause()
+        video.tick()
+        assertFalse(frames.playWhenReady)
+        assertFalse(video.requested)
+        assertNotNull(playback.videoKey)
+        audio.seekTo(30_000)
+        video.tick()
+        assertEquals(30_000L, frames.time)
+        audio.play()
+        video.tick()
+        assertTrue(frames.playWhenReady)
+        video.transport(false)
+        assertFalse(audio.playWhenReady)
+        assertFalse(frames.playWhenReady)
+        video.transport(true)
+        assertTrue(audio.playWhenReady)
+        assertTrue(frames.playWhenReady)
+        video.seek(52_000)
+        assertEquals(52_000L, audio.currentPosition)
+        assertEquals(52_000L, frames.time)
+        video.rate(1)
+        assertEquals(1.25f, audio.playbackParameters.speed, .001f)
+        assertEquals(1.25f, frames.playbackParameters.speed, .001f)
+        video.returnToAudio()
+        assertEquals(1f, audio.playbackParameters.speed, .001f)
+    }
+
+    @Test fun smallDriftCorrectsOnlyTheImage() = runSwitch(false) { audio, _, video, frames ->
+        video.load(listOf(VideoVariant(360, "memory://local")), 360)
+        ready(video, frames)
+        frames.time = 9_850
+        video.tick()
+        assertTrue(frames.playbackParameters.speed > 1f)
+        assertEquals(9_850L, frames.time)
+        frames.time = 10_150
+        video.tick()
+        assertTrue(frames.playbackParameters.speed < 1f)
+        frames.time = 10_000
+        video.tick()
+        assertEquals(1f, frames.playbackParameters.speed, .001f)
+        assertEquals(1f, audio.playbackParameters.speed, .001f)
+        assertEquals(10_000L, audio.currentPosition)
+        assertTrue(audio.playWhenReady)
     }
 
     @Test fun failedClipDoesNotStopTheSong() = runSwitch(false) { audio, playback, video, _ ->

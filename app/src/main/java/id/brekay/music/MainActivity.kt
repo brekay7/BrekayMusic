@@ -110,7 +110,8 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
     var videoKey by mutableStateOf<String?>(null)
         private set
 
-    // Keep the audio session running until a video frame and both tracks are ready.
+    // When opening a clip from an active song, the service remains the only audio player.
+    private var originalSpeed = 1f
     internal var continuingAudio by mutableStateOf(false)
         private set
 
@@ -122,32 +123,37 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
         val player = engine ?: return
         tick()
         continuingAudio = player.playWhenReady && player.playbackState != Player.STATE_ENDED && player.playerError == null
+        originalSpeed = player.playbackParameters.speed
         videoKey = track.key
     }
 
     internal fun videoStart(key: String?): Long? {
-        val player = engine ?: return null
-        if (!continuingAudio || key == null || key != videoKey || song?.key != key ||
-            player.currentMediaItemIndex != index) return null
-        return player.currentPosition.coerceAtLeast(0L)
+        return videoAudio(key)?.currentPosition?.coerceAtLeast(0L)
     }
 
-    internal fun handOverAudio(key: String?): Boolean {
-        val at = videoStart(key) ?: return false
+    internal fun videoAudio(key: String?): Player? {
+        if (key == null || !continuingAudio || key != videoKey || key != song?.key) return null
+        return engine?.takeIf { it.currentMediaItemIndex == index }
+    }
+
+    private fun clearVideo() {
+        val restore = continuingAudio
         continuingAudio = false
-        position = at
-        engine?.pause()
-        engine?.stop()
-        return true
+        videoKey = null
+        if (restore) engine?.let { player ->
+            if (player.playbackParameters.speed != originalSpeed) player.setPlaybackSpeed(originalSpeed)
+        }
     }
 
     fun stopVideo(resume: Boolean = false) {
         if (videoKey == null) return
-        val pendingAudio = continuingAudio
-        continuingAudio = false
-        videoKey = null
-        if (!resume && pendingAudio) engine?.pause()
-        if (resume) engine?.let { player ->
+        val shared = continuingAudio
+        clearVideo()
+        val player = engine ?: return
+        if (shared) {
+            // Returning to the cover must not seek, restart or rebuffer the same audio.
+            if (!resume && player.playWhenReady) player.pause()
+        } else if (resume) {
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
             if (!player.playWhenReady) player.play()
         }
@@ -191,12 +197,9 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
         duration = player.duration.takeIf { it > 0 } ?: ((song?.seconds ?: 0) * 1000)
         shuffled = player.shuffleModeEnabled
         repeat = player.repeatMode
-        // A remote pause, audio-focus loss or track change cancels any pending switch.
-        if (song?.key != videoKey || (playing && !continuingAudio) ||
-            (continuingAudio && !playing && !error)) {
-            continuingAudio = false
-            videoKey = null
-        }
+        // Keep the video open on remote pause, but release it when its source is gone.
+        val finished = continuingAudio && (error || player.playbackState == Player.STATE_ENDED)
+        if (videoKey != null && (song?.key != videoKey || playing && !continuingAudio || finished)) clearVideo()
         tick()
     }
 
@@ -222,12 +225,12 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
             return
         }
         val video = watch && !songs[start].isLocal
-        if (video && song?.key == songs[start].key && playing && queue == songs) {
+        if (video && song?.key == songs[start].key && playing) {
             showVideo()
             onPlayRequested?.invoke()
             return
         }
-        continuingAudio = false
+        clearVideo()
         if (video) {
             player.pause()
             player.stop()
@@ -307,10 +310,11 @@ class Playback(private val source: MusicSource? = null, private val library: Lib
         if (to !in queue.indices) return
         if (videoKey != null && !queue[to].isLocal) {
             if (to != index) {
-                if (continuingAudio) handOverAudio(videoKey)
+                val shared = continuingAudio
+                clearVideo()
                 player.seekToDefaultPosition(to)
                 sync(player)
-                videoKey = queue[to].key
+                if (shared && player.playWhenReady) showVideo() else videoKey = queue[to].key
             }
             return
         }
