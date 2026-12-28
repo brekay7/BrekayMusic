@@ -490,7 +490,8 @@ class ScreenTest {
             override fun search(query: String): List<Song> {
                 require(query == "Hindia")
                 if (++calls == 1) throw java.io.IOException("No internet")
-                return listOf(seed, other, other, Song("Salah artis", "Hindia Tribute", ""))
+                return listOf(seed, other, other, Song("Hasil daring", "Hindia", "indie", "online"),
+                    Song("Salah artis", "Hindia Tribute", ""))
             }
         }
         val engine = ui.runOnIdle {
@@ -516,7 +517,8 @@ class ScreenTest {
             }
             ui.onNodeWithText("Rumah ke Rumah").assertIsDisplayed()
             ui.onNodeWithContentDescription("Coba lagi mencari lagu artis").performClick()
-            ui.waitUntil(5000) { ui.onAllNodesWithText("Cincin").fetchSemanticsNodes().isNotEmpty() }
+            // Cincin is also present in the offline catalog before the retry completes.
+            ui.waitUntil(12000) { ui.onAllNodesWithText("Hasil daring").fetchSemanticsNodes().isNotEmpty() }
             ui.runOnIdle {
                 assertTrue(search.query.isEmpty())
                 assertEquals(42_000L, player.currentPosition)
